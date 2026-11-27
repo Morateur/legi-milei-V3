@@ -1,0 +1,24 @@
+{
+  "codes_classifies": 69,
+  "sections_classifiees": 42243,
+  "articles_couverts": 366504,
+  "appels_api": 42498,
+  "tokens_in": 64726895,
+  "tokens_out": 7935773,
+  "tokens_total": 72662668,
+  "heures_inference": 32.1,
+  "distribution": {
+    "INDISPENSABLE": {
+      "n": 1115,
+      "pct": 2.64
+    },
+    "FACULTATIF": {
+      "n": 18363,
+      "pct": 43.47
+    },
+    "A_SUPPRIMER": {
+      "n": 22765,
+      "pct": 53.89
+    }
+  }
+}

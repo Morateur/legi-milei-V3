@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code des relations entre le public et l'administration
+========================================================================
+Sections totales (tous niveaux) : 205
+Sections feuilles (= unite de classement) : 141
+Articles dans les feuilles : 719
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             6         1            10
+  2            25         1            12
+  3            75        55           262
+  4            59        45           224
+  5            38        37           228
+  6             2         2             3
+
+Distribution articles par feuille :
+  min=1  P25=1  median=3  P75=6  P90=12  max=33
+
+Temps d'execution : 0.2s

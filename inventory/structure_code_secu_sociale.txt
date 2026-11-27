@@ -1,0 +1,27 @@
+========================================================================
+Structure du Code de la sécurité sociale
+========================================================================
+Sections totales (tous niveaux) : 6650
+Sections feuilles (= unite de classement) : 4166
+Articles dans les feuilles : 35861
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             6         0            84
+  2            79         8           352
+  3           407        36           695
+  4          1280       557          6861
+  5          2072      1408         15630
+  6          1550      1200         11481
+  7           683       520          2989
+  8           313       224          1025
+  9           171       140           660
+  10           66        53           320
+  11           19        16           125
+  12            4         4            30
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=10  P90=20  max=229
+
+Temps d'execution : 6.4s

@@ -1,0 +1,18 @@
+========================================================================
+Structure du Code disciplinaire et pénal de la marine marchande
+========================================================================
+Sections totales (tous niveaux) : 10
+Sections feuilles (= unite de classement) : 8
+Articles dans les feuilles : 166
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             1         0             0
+  2             4         3            20
+  3             5         5           146
+
+Distribution articles par feuille :
+  min=2  P25=9  median=24  P75=43  P90=44  max=44
+
+Temps d'execution : 0.0s

@@ -1,0 +1,26 @@
+========================================================================
+Structure du Code général des impôts, annexe III
+========================================================================
+Sections totales (tous niveaux) : 1070
+Sections feuilles (= unite de classement) : 802
+Articles dans les feuilles : 5201
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             7         0             0
+  2            21         6            24
+  3            55        12           131
+  4           149        80           581
+  5           352       303          2304
+  6           192       145          1046
+  7           189       160          1137
+  8            96        89           323
+  9             7         6            33
+  10            1         0             0
+  11            1         1             1
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=14  max=274
+
+Temps d'execution : 0.9s

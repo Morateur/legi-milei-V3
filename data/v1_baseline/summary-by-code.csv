@@ -1,0 +1,70 @@
+code_slug,code_titre,sections,articles,indispensable,facultatif,a_supprimer,pct_indispensable,pct_facultatif,pct_a_supprimer,tokens_in,tokens_out
+code_sante_publique,Code de la santé publique,3327,38217,85,1913,1329,2.55,57.50,39.95,5796984,636133
+code_travail,Code du travail,3169,24040,56,1133,1980,1.77,35.75,62.48,4080105,593066
+code_rural,Code rural et de la pêche maritime,2477,24766,14,859,1604,0.57,34.68,64.76,4094937,477368
+code_transports,Code des transports,2321,13763,70,1057,1194,3.02,45.54,51.44,3533587,434080
+code_environnement,Code de l'environnement,1996,17952,76,1005,915,3.81,50.35,45.84,3256646,383782
+code_monetaire,Code monétaire et financier,1935,14413,18,764,1153,0.93,39.48,59.59,3052881,359068
+code_secu_sociale,Code de la sécurité sociale,1848,22507,3,755,1090,0.16,40.85,58.98,3048630,346166
+code_cgct,Code général des collectivités territoriales,1839,15618,24,600,1215,1.31,32.63,66.07,2790138,343532
+code_commerce,Code de commerce,1343,16799,1,563,779,0.07,41.92,58.00,2439733,255690
+code_education,Code de l'éducation,1212,12428,3,406,803,0.25,33.50,66.25,1873494,225826
+code_action_sociale,Code de l'action sociale et des familles,924,9620,3,421,500,0.32,45.56,54.11,1574527,175597
+code_securite_interieure,Code de la sécurité intérieure,914,7366,79,501,334,8.64,54.81,36.54,1387918,170612
+code_proc_pen,Code de procédure pénale,907,12203,51,570,286,5.62,62.84,31.53,1592074,173557
+code_impots,Code général des impôts,901,13507,3,146,752,0.33,16.20,83.46,1246364,170340
+code_defense,Code de la défense,872,6814,301,427,144,34.52,48.97,16.51,1338352,161317
+code_fonction_publique,Code général de la fonction publique,845,3305,0,319,526,0.00,37.75,62.25,1029956,150391
+code_ceseda,Code de l'entrée et du séjour des étrangers et du droit d'asile,812,3063,26,333,453,3.20,41.01,55.79,1006685,145401
+code_energie,Code de l'énergie,740,6205,5,361,374,0.68,48.78,50.54,1347116,143609
+code_commande_publique,Code de la commande publique,723,2243,6,375,342,0.83,51.87,47.30,812590,132446
+code_construction,Code de la construction et de l'habitation,720,8248,3,194,523,0.42,26.94,72.64,1233647,139436
+code_urbanisme,Code de l'urbanisme,693,5001,0,220,473,0.00,31.75,68.25,960933,133470
+code_consommation,Code de la consommation,669,3484,5,345,319,0.75,51.57,47.68,895753,124201
+code_assurances,Code des assurances,588,6214,2,327,259,0.34,55.61,44.05,1111211,110811
+code_cinema,Code du cinéma et de l'image animée,575,2325,0,112,463,0.00,19.48,80.52,833366,108592
+code_penitentiaire,Code pénitentiaire,518,2410,23,299,196,4.44,57.72,37.84,703503,95550
+code_civil,Code civil,474,4668,7,381,86,1.48,80.38,18.14,674329,88477
+code_sport,Code du sport,458,5189,4,203,251,0.87,44.32,54.80,853180,86833
+code_juridictions_fin,Code des juridictions financières,448,3574,5,205,238,1.12,45.76,53.12,582702,81882
+code_proc_civ,Code de procédure civile,437,4078,3,279,155,0.69,63.84,35.47,580313,79726
+code_impositions_biens_services,Code des impositions sur les biens et services,427,1831,2,93,332,0.47,21.78,77.75,530613,76688
+cgi_annexe_3,"Code général des impôts, annexe III",410,3392,0,61,349,0.00,14.88,85.12,608213,77368
+code_forestier_nouveau,Code forestier (nouveau),407,1986,2,156,249,0.49,38.33,61.18,560418,79246
+code_cgppp,Code général de la propriété des personnes publiques,360,1690,3,131,226,0.83,36.39,62.78,476880,67642
+code_patrimoine,Code du patrimoine,354,3197,1,197,156,0.28,55.65,44.07,608715,67602
+code_pensions_mil_inv,Code des pensions militaires d'invalidité et des victimes de la guerre,352,1830,17,149,186,4.83,42.33,52.84,458182,62312
+code_justice_admin,Code de justice administrative,349,2686,14,191,144,4.01,54.73,41.26,462263,63539
+code_penal,Code pénal,343,3467,91,155,97,26.53,45.19,28.28,521261,66004
+code_propriete_intel,Code de la propriété intellectuelle,343,3990,2,169,172,0.58,49.27,50.15,633562,65218
+code_recherche,Code de la recherche,299,1374,9,157,133,3.01,52.51,44.48,439460,56016
+code_electoral,Code électoral,288,2979,4,166,118,1.39,57.64,40.97,432733,52705
+livre_proc_fiscales,Livre des procédures fiscales,269,2362,0,133,136,0.00,49.44,50.56,362372,50057
+code_org_judiciaire,Code de l'organisation judiciaire,249,2179,10,118,121,4.02,47.39,48.59,326088,45078
+code_route,Code de la route,220,2991,5,125,90,2.27,56.82,40.91,465471,43056
+code_tourisme,Code du tourisme,216,1608,0,45,171,0.00,20.83,79.17,288946,40371
+cgi_annexe_2,"Code général des impôts, annexe II",207,2102,0,38,169,0.00,18.36,81.64,317827,39026
+code_proc_civ_exec,Code des procédures civiles d'exécution,196,997,3,161,32,1.53,82.14,16.33,244712,35838
+code_minier_nouveau,Code minier (nouveau),193,977,3,107,83,1.55,55.44,43.01,233545,35411
+code_communes_nc,Code des communes de la Nouvelle-Calédonie,185,1132,0,71,114,0.00,38.38,61.62,254431,35930
+cgi_annexe_4,"Code général des impôts, annexe IV",176,1437,0,24,152,0.00,13.64,86.36,250150,33043
+code_douanes,Code des douanes,176,1511,5,114,57,2.84,64.77,32.39,226405,33086
+code_postes,Code des postes et des communications électroniques,166,2172,3,107,56,1.81,64.46,33.73,367672,31720
+code_douanes_mayotte,Code des douanes de Mayotte,155,390,5,74,76,3.23,47.74,49.03,167835,29444
+code_justice_pen_mineurs,Code de la justice pénale des mineurs,153,745,1,103,49,0.65,67.32,32.03,201572,28468
+code_crpa,Code des relations entre le public et l'administration,140,709,4,46,90,2.86,32.86,64.29,189945,25347
+code_voirie_routiere,Code de la voirie routière,139,855,0,63,76,0.00,45.32,54.68,187818,26276
+code_mutualite,Code de la mutualité,127,1757,0,89,38,0.00,70.08,29.92,261076,23629
+code_service_national,Code du service national,121,1059,0,6,115,0.00,4.96,95.04,195936,21242
+code_artisanat,Code de l'artisanat,114,396,0,17,97,0.00,14.91,85.09,123238,20129
+code_justice_militaire,Code de justice militaire (nouveau),111,825,41,29,41,36.94,26.13,36.94,175761,20555
+code_expropriation,Code de l'expropriation pour cause d'utilité publique,105,501,11,78,16,10.48,74.29,15.24,140309,19588
+code_pensions_civ_mil,Code des pensions civiles et militaires de retraite,90,647,3,59,28,3.33,65.56,31.11,141202,15908
+code_legion_honneur,Code de la légion d'honneur et de la médaille militaire,73,337,0,48,25,0.00,65.75,34.25,79492,12861
+cgi_annexe_1,"Code général des impôts, annexe I",16,208,0,2,14,0.00,12.50,87.50,22478,3136
+code_deontologie_archi,Code de déontologie des architectes,10,49,0,5,5,0.00,50.00,50.00,12788,1682
+code_pensions_marins,"Code des pensions de retraite des marins français du commerce, de pêche ou de plaisance",8,59,0,1,7,0.00,12.50,87.50,10778,1541
+code_aviation_civile,Code de l'aviation civile,5,33,0,2,3,0.00,40.00,60.00,8909,970
+code_instruments_mon,Code des instruments monétaires et des médailles,3,14,0,0,3,0.00,0.00,100.00,3300,588
+code_domaine_mayotte,Code du domaine de l'Etat et des collectivités publiques applicable à la collectivité territoriale de Mayotte,2,8,0,0,2,0.00,0.00,100.00,2084,326
+code_marine_marchande,Code disciplinaire et pénal de la marine marchande,1,2,0,0,1,0.00,0.00,100.00,801,168

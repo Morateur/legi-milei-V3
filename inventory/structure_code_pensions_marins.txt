@@ -1,0 +1,18 @@
+========================================================================
+Structure du Code des pensions de retraite des marins français du commerce, de pêche ou de plaisance
+========================================================================
+Sections totales (tous niveaux) : 24
+Sections feuilles (= unite de classement) : 19
+Articles dans les feuilles : 132
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            13        10            49
+  3             9         9            84
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=14  P90=15  max=18
+
+Temps d'execution : 0.0s

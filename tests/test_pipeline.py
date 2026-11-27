@@ -1,0 +1,316 @@
+"""Tests unitaires et d'intégration end-to-end pour legi-milei v2."""
+from __future__ import annotations
+import csv
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from pipeline import codes as _codes
+from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting
+from pipeline.config import resolve_model
+from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
+from pipeline.providers.claude import ClaudeProvider
+from pipeline.providers.gemini import GeminiProvider
+
+
+def _make_fake_legi_tree(root: Path, code_id: str) -> None:
+    """Crée un mini snapshot LEGI XML réaliste (section feuille, section mixte, coquille morte)."""
+    digits = code_id.replace("LEGITEXT", "")
+    parts = [digits[i : i + 2] for i in range(0, 10, 2)]
+    base = root / "TEXT" / Path(*parts) / code_id
+
+    # struct
+    struct_dir = base / "texte" / "struct"
+    struct_dir.mkdir(parents=True, exist_ok=True)
+    (struct_dir / f"{code_id}.xml").write_text(
+        '<TEXTE><STRUCT><LIEN_SECTION_TA id="LEGISCTA0000000001" etat="VIGUEUR">Livre I</LIEN_SECTION_TA></STRUCT></TEXTE>',
+        encoding="utf-8",
+    )
+
+    def write_scta(sid: str, content: str):
+        d = sid.replace("LEGISCTA", "")
+        p = base / "section_ta" / "LEGI" / "SCTA" / Path(*[d[i : i + 2] for i in range(0, 10, 2)]) / f"{sid}.xml"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+
+    def write_art(aid: str, num: str, text: str, etat: str = "VIGUEUR"):
+        d = aid.replace("LEGIARTI", "")
+        p = base / "article" / "LEGI" / "ARTI" / Path(*[d[i : i + 2] for i in range(0, 10, 2)]) / f"{aid}.xml"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(
+            f"<ARTICLE><NUM>{num}</NUM><ETAT>{etat}</ETAT><DATE_DEBUT>2020-01-01</DATE_DEBUT>"
+            f"<CONTENU><p>{text}</p></CONTENU></ARTICLE>",
+            encoding="utf-8",
+        )
+
+    # Section parente AVEC article introductif direct + 2 sous-sections (dont une coquille morte)
+    write_scta(
+        "LEGISCTA0000000001",
+        "<SECTION_TA><TITRE_TA>Livre I</TITRE_TA>"
+        '<LIEN_ART id="LEGIARTI0000000001" etat="VIGUEUR" num="L. 111-1"/>'
+        '<LIEN_SECTION_TA id="LEGISCTA0000000002" etat="VIGUEUR">Chapitre 1 : Agrément</LIEN_SECTION_TA>'
+        '<LIEN_SECTION_TA id="LEGISCTA0000000003" etat="VIGUEUR">Chapitre 2 : Coquille morte</LIEN_SECTION_TA>'
+        "</SECTION_TA>",
+    )
+    write_scta(
+        "LEGISCTA0000000002",
+        "<SECTION_TA><TITRE_TA>Chapitre 1 : Agrément</TITRE_TA>"
+        '<LIEN_ART id="LEGIARTI0000000002" etat="VIGUEUR" num="R. 111-1"/>'
+        '<LIEN_ART id="LEGIARTI0000000003" etat="ABROGE" num="R. 111-2"/>'
+        "</SECTION_TA>",
+    )
+    write_scta(
+        "LEGISCTA0000000003",
+        "<SECTION_TA><TITRE_TA>Chapitre 2 : Coquille morte</TITRE_TA>"
+        '<LIEN_ART id="LEGIARTI0000000004" etat="ABROGE" num="R. 112-1"/>'
+        "</SECTION_TA>",
+    )
+    write_art("LEGIARTI0000000001", "L. 111-1", "Disposition législative introductive fondamentale.")
+    write_art("LEGIARTI0000000002", "R. 111-1", "Un agrément préfectoral est requis avant toute ouverture.")
+    write_art("LEGIARTI0000000003", "R. 111-2", "Ancien article abrogé.", etat="ABROGE")
+    write_art("LEGIARTI0000000004", "R. 112-1", "Autre article abrogé.", etat="ABROGE")
+
+
+class TestLegiMileiV2(unittest.TestCase):
+    def test_waves_cover_all_69_v1_codes(self):
+        v1 = _codes.load_v1_summary()
+        wave_slugs = set(_codes.active_slugs())
+        self.assertEqual(len(v1), 69)
+        self.assertEqual(set(v1.keys()), wave_slugs)
+
+    def test_cost_calculation_batch_and_cache(self):
+        sonnet = resolve_model("claude-sonnet")
+        # 1M dyn in ($2), 1M cache read ($0.10), 1M out ($10), Batch 50% off -> (2 + 0.1 + 10) * 0.5 = $6.05
+        cost = sonnet.compute_cost(
+            tokens_in=1_000_000,
+            tokens_out=1_000_000,
+            cache_read_tokens=1_000_000,
+            cache_write_tokens=0,
+            is_batch=True,
+        )
+        self.assertAlmostEqual(cost, 6.05, places=4)
+
+        haiku = resolve_model("claude-haiku")
+        # 1M dyn in ($0.10), 1M out ($0.50), Batch -> $0.30
+        self.assertAlmostEqual(haiku.compute_cost(1_000_000, 1_000_000, is_batch=True), 0.30, places=4)
+
+    def test_extractor_nature_and_truncation(self):
+        self.assertEqual(extractor.detect_article_nature("L. 123-1"), "L")
+        self.assertEqual(extractor.detect_article_nature("LO. 111-3"), "LO")
+        self.assertEqual(extractor.detect_article_nature("R. 412-5"), "R")
+        self.assertEqual(extractor.detect_article_nature("D. 211-1"), "D")
+
+        # Bug v1 corrigé : une section de seulement 3 articles géants DOIT être tronquée proprement
+        huge_arts = [
+            extractor.Article(f"A{i}", f"L. {i}", "VIGUEUR", "2020-01-01", "", "x" * 15_000)
+            for i in range(3)
+        ]
+        sec = extractor.Section("S1", "Test", "P", "C", "Code", 1, articles=huge_arts)
+        payload, truncated = extractor.build_section_payload(sec, max_chars=20_000, max_article_chars=12_000)
+        self.assertTrue(truncated)
+        self.assertLessEqual(len(payload), 21_000)
+
+    def test_validate_classification_and_json_extract(self):
+        raw = """```json
+        {
+          "categorie": "A_SUPPRIMER",
+          "confiance": 91,
+          "action_recommandee": "ABROGER",
+          "vehicule_juridique": "DECRET_CE",
+          "scores": {"necessite_ordre_public": 1, "fardeau_bureaucratique": 5, "substituabilite": 5},
+          "drapeaux": ["DECRET_POSSIBLE", "ABROGE", "RENTE_CORPORATISTE"],
+          "articles_cles": ["R. 111-1"],
+          "alternative": "droit commun",
+          "justification": "Formalité inutile."
+        }
+        ```"""
+        parsed = extract_json(raw)
+        ok, norm, err = prompting.validate_classification(parsed)
+        self.assertTrue(ok, err)
+        # Le drapeau ABROGE ne doit plus passer la validation v2
+        self.assertNotIn("ABROGE", norm["drapeaux"])
+        self.assertIn("DECRET_POSSIBLE", norm["drapeaux"])
+        self.assertEqual(norm["vehicule_juridique"], "DECRET_CE")
+
+    def test_claude_and_gemini_batch_parsers(self):
+        sample_json = json.dumps({
+            "categorie": "FACULTATIF",
+            "confiance": 80,
+            "action_recommandee": "SIMPLIFIER_REDACTION",
+            "vehicule_juridique": "LOI_ORDINAIRE",
+            "scores": {"necessite_ordre_public": 3, "fardeau_bureaucratique": 4, "substituabilite": 3},
+            "drapeaux": ["REGALIEN"],
+            "articles_cles": ["L. 111-1"],
+            "alternative": "simplification",
+            "justification": "Trop détaillé.",
+        })
+        # Claude JSONL
+        cp = ClaudeProvider(resolve_model("claude-sonnet"), api_key="test")
+        c_line = json.dumps({
+            "custom_id": "LEGISCTA0000000001",
+            "result": {
+                "type": "succeeded",
+                "message": {
+                    "model": "claude-sonnet-5-5",
+                    "content": [{"type": "text", "text": sample_json}],
+                    "usage": {
+                        "input_tokens": 500,
+                        "output_tokens": 200,
+                        "cache_read_input_tokens": 1500,
+                        "cache_creation_input_tokens": 0,
+                    },
+                },
+            },
+        })
+        c_res = cp.parse_batch_jsonl(c_line)
+        self.assertEqual(len(c_res), 1)
+        self.assertTrue(c_res[0].ok)
+        self.assertEqual(c_res[0].cache_read_tokens, 1500)
+        self.assertGreater(c_res[0].cost_usd, 0.0)
+
+        # Gemini JSONL
+        gp = GeminiProvider(resolve_model("gemini-flash"), api_key="test")
+        g_line = json.dumps({
+            "key": "LEGISCTA0000000001",
+            "response": {
+                "candidates": [{"content": {"parts": [{"text": sample_json}]}}],
+                "usageMetadata": {
+                    "promptTokenCount": 2000,
+                    "cachedContentTokenCount": 1400,
+                    "candidatesTokenCount": 200,
+                },
+            },
+        })
+        g_res = gp.parse_batch_jsonl(g_line)
+        self.assertEqual(len(g_res), 1)
+        self.assertTrue(g_res[0].ok)
+        self.assertEqual(g_res[0].tokens_in, 600)
+        self.assertEqual(g_res[0].cache_read_tokens, 1400)
+
+    def test_end_to_end_pipeline_pass1_pass2_diff_and_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            legi_root = tmp_path / "legi"
+            db_path = tmp_path / "test.sqlite"
+            code_id = "LEGITEXT000006070721"  # code_civil
+            _make_fake_legi_tree(legi_root, code_id)
+
+            # Cartographier sur le mini snapshot (vérifie le fix non-feuille + filtre VIGUEUR)
+            orig_csv = _codes.CODES["code_civil"]["leaves_csv"]
+            tmp_csv = tmp_path / "leaves_code_civil.csv"
+            _codes.CODES["code_civil"]["leaves_csv"] = tmp_csv
+            try:
+                extractor.cartograph_code("code_civil", extracted_root=legi_root)
+                rows = _codes.load_leaf_rows("code_civil")
+                ids = {r["id"] for r in rows}
+                # LEGISCTA0000000001 (parent avec article L. 111-1) + LEGISCTA0000000002 (feuille R. 111-1)
+                self.assertEqual(ids, {"LEGISCTA0000000001", "LEGISCTA0000000002"})
+
+                # Ajouter aussi la coquille morte pour vérifier qu'elle est ignorée à 0$
+                with tmp_csv.open("a", encoding="utf-8", newline="") as f:
+                    csv.writer(f).writerow(["LEGISCTA0000000003", 2, 1, "Livre I > Chapitre 2", "Chapitre 2"])
+
+                # Mock provider pour Passe 1 Batch + Collecte + Passe 2 Escalade
+                class FakeProvider:
+                    def __init__(self, spec):
+                        self.spec = spec
+                        self.stored: dict[str, list[BatchItem]] = {}
+
+                    def submit_batch(self, items, *, display_name, **kw):
+                        bid = f"batch_{display_name}"
+                        self.stored[bid] = items
+                        return BatchJobInfo(bid, self.spec.provider, self.spec.model_id, "ended", len(items), len(items), 0)
+
+                    def get_batch_status(self, external_batch_id):
+                        n = len(self.stored[external_batch_id])
+                        return BatchJobInfo(external_batch_id, self.spec.provider, self.spec.model_id, "ended", n, n, 0)
+
+                    def collect_batch_results(self, external_batch_id):
+                        out = []
+                        for it in self.stored[external_batch_id]:
+                            is_p2 = "pass2" in external_batch_id
+                            cat = "INDISPENSABLE" if it.custom_id.endswith("1") else "A_SUPPRIMER"
+                            conf = 92 if is_p2 else 60  # conf basse en P1 -> déclenche escalade P2
+                            parsed = {
+                                "categorie": cat,
+                                "confiance": conf,
+                                "action_recommandee": "CONSERVER" if cat == "INDISPENSABLE" else "ABROGER",
+                                "vehicule_juridique": "AUCUN" if cat == "INDISPENSABLE" else "DECRET_CE",
+                                "scores": {"necessite_ordre_public": 5 if cat == "INDISPENSABLE" else 1, "fardeau_bureaucratique": 1 if cat == "INDISPENSABLE" else 5, "substituabilite": 1 if cat == "INDISPENSABLE" else 5},
+                                "drapeaux": ["CONST"] if cat == "INDISPENSABLE" else ["DECRET_POSSIBLE"],
+                                "articles_cles": ["L. 111-1"] if cat == "INDISPENSABLE" else ["R. 111-1"],
+                                "alternative": "aucune" if cat == "INDISPENSABLE" else "droit commun",
+                                "justification": "Analyse juridique complète.",
+                            }
+                            out.append(
+                                LLMResponse(
+                                    ok=True,
+                                    custom_id=it.custom_id,
+                                    model_used=self.spec.model_id,
+                                    raw_content=json.dumps(parsed),
+                                    parsed=parsed,
+                                    tokens_in=300,
+                                    tokens_out=180,
+                                    cache_read_tokens=1500,
+                                    cost_usd=self.spec.compute_cost(300, 180, 1500, 0, is_batch=True),
+                                )
+                            )
+                        return out
+
+                fake_instances: dict[str, FakeProvider] = {}
+
+                def fake_factory(spec):
+                    if spec.model_id not in fake_instances:
+                        fake_instances[spec.model_id] = FakeProvider(spec)
+                    return fake_instances[spec.model_id]
+
+                with patch.object(orchestrator, "make_provider", side_effect=fake_factory):
+                    sub1 = orchestrator.submit_batch_for_slugs(
+                        ["code_civil"], model_name="claude-haiku", max_budget_usd=5.0, extracted_root=legi_root, db_path=db_path
+                    )
+                    self.assertEqual(sub1["selected_sections"], 2)
+                    self.assertEqual(sub1["empty_shells"], 1)
+
+                    col1 = orchestrator.collect_batches(db_path=db_path)
+                    self.assertEqual(col1[0]["ingested"], 2)
+
+                    # Escalade Passe 2 sur Sonnet
+                    esc = orchestrator.submit_pass2_escalation(
+                        model_name="claude-sonnet", max_budget_usd=10.0, confidence_threshold=78, db_path=db_path
+                    )
+                    self.assertEqual(esc["selected_sections"], 2)
+                    col2 = orchestrator.collect_batches(db_path=db_path)
+                    self.assertEqual(col2[0]["ingested"], 2)
+
+                # effective_classifications doit privilégier la Passe 2 (confiance 92)
+                eff = db.effective_classifications(db_path=db_path)
+                self.assertEqual(len(eff), 2)
+                self.assertTrue(all(r["pass_num"] == 2 and r["confiance"] == 92 for r in eff))
+
+                # Comparaison v1 factice
+                v1_csv = tmp_path / "v1.csv"
+                with v1_csv.open("w", encoding="utf-8", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(["section_id", "categorie", "confiance", "drapeaux"])
+                    w.writerow(["LEGISCTA0000000001", "A_SUPPRIMER", "5", '["ABROGE"]'])
+                    w.writerow(["LEGISCTA0000000002", "A_SUPPRIMER", "95", "[]"])
+                d = diff_v1.compare_v1_vs_v2(db_path=db_path, v1_csv=v1_csv)
+                self.assertEqual(d["matched_sections"], 2)
+                self.assertEqual(d["v1_abroge_hallucinations"], 1)
+                self.assertEqual(len(d["major_flips"]), 1)
+
+                # Rapports CSV + HTML + PDF
+                csv_out = reporting.export_csv(tmp_path / "out.csv", db_path=db_path)
+                html_out = reporting.build_html_dashboard(tmp_path / "dash.html", db_path=db_path)
+                pdf_out = reporting.build_pdf_report("code_civil", out_path=tmp_path / "civil.pdf", db_path=db_path)
+                self.assertTrue(csv_out.exists() and csv_out.stat().st_size > 100)
+                self.assertTrue(html_out.exists() and "LEGISCTA0000000001" in html_out.read_text(encoding="utf-8"))
+                self.assertTrue(pdf_out.exists() and pdf_out.stat().st_size > 1000)
+            finally:
+                _codes.CODES["code_civil"]["leaves_csv"] = orig_csv
+
+
+if __name__ == "__main__":
+    unittest.main()

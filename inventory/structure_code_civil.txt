@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code civil
+========================================================================
+Sections totales (tous niveaux) : 1004
+Sections feuilles (= unite de classement) : 724
+Articles dans les feuilles : 6449
+Sections manquantes (XML introuvable) : 2
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             7         1            26
+  2            76        20           358
+  3           230       119          1755
+  4           383       317          3016
+  5           214       179          1490
+  6            85        79           543
+  7             9         9            53
+
+Distribution articles par feuille :
+  min=1  P25=3  median=7  P75=12  P90=18  max=70
+
+Temps d'execution : 0.8s

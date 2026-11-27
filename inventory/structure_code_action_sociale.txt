@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code de l'action sociale et des familles
+========================================================================
+Sections totales (tous niveaux) : 1637
+Sections feuilles (= unite de classement) : 1187
+Articles dans les feuilles : 11420
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             3         1            87
+  2            13         0             0
+  3            86         2             5
+  4           384       223          3017
+  5           514       406          3883
+  6           312       259          2142
+  7           215       188          2119
+  8           101        99           755
+  9             9         9           149
+
+Distribution articles par feuille :
+  min=1  P25=3  median=6  P75=12  P90=21  max=92
+
+Temps d'execution : 1.3s

@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code pénal
+========================================================================
+Sections totales (tous niveaux) : 634
+Sections feuilles (= unite de classement) : 430
+Articles dans les feuilles : 3948
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            23         0             0
+  3            55         8            67
+  4           169        86           754
+  5           248       217          2066
+  6            90        75           853
+  7            38        35           268
+  8             9         9            81
+
+Distribution articles par feuille :
+  min=1  P25=2  median=6  P75=12  P90=20  max=117
+
+Temps d'execution : 0.5s

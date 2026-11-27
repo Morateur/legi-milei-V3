@@ -1,0 +1,39 @@
+========================================================================
+Structure du Code de la défense
+========================================================================
+Sections totales (tous niveaux) : 2680
+Sections feuilles (= unité de classement)  : 1819
+Articles dans les feuilles              : 14526
+Sections manquantes (XML introuvable)   : 0
+
+Répartition par profondeur (1 = racine):
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             1
+  2            12         0             0
+  3            50         1             8
+  4           265         0             0
+  5           688       339          3027
+  6           744       588          5360
+  7           814       786          6450
+  8           105       105           854
+
+Distribution des articles par section-feuille:
+  min=1  P25=3  median=5  P75=11  P90=18  max=59
+
+Arborescence niveau 1-2 (parties / livres) :
+  [VIGUEUR] Partie législative
+      - PARTIE 1 : PRINCIPES GÉNÉRAUX DE LA DÉFENSE.  (VIGUEUR)
+      - PARTIE 2 : RÉGIMES JURIDIQUES DE DÉFENSE  (VIGUEUR)
+      - PARTIE 3 : LE MINISTÈRE DE LA DÉFENSE ET LES ORGANISMES SOUS TUTELLE  (VIGUEUR)
+      - PARTIE 4 : LE PERSONNEL MILITAIRE  (VIGUEUR)
+      - PARTIE 5 : DISPOSITIONS ADMINISTRATIVES ET FINANCIÈRES  (VIGUEUR)
+      - PARTIE 6 : DISPOSITIONS RELATIVES À L'OUTRE-MER  (VIGUEUR)
+  [VIGUEUR] Partie réglementaire
+      - PARTIE 1 : PRINCIPES GÉNÉRAUX DE LA DÉFENSE  (VIGUEUR)
+      - PARTIE 2 : RÉGIMES JURIDIQUES DE DÉFENSE  (VIGUEUR)
+      - PARTIE 3 : LE MINISTÈRE DE LA DÉFENSE ET LES ORGANISMES SOUS TUTELLE  (VIGUEUR)
+      - PARTIE 4 : LE PERSONNEL MILITAIRE  (VIGUEUR)
+      - PARTIE 5 : DISPOSITIONS ADMINISTRATIVES ET FINANCIÈRES  (VIGUEUR)
+      - PARTIE 6 : DISPOSITIONS RELATIVES À L'OUTRE-MER  (VIGUEUR)
+
+Temps d'execution : 1.5s

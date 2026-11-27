@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code de la sécurité intérieure
+========================================================================
+Sections totales (tous niveaux) : 1370
+Sections feuilles (= unite de classement) : 981
+Articles dans les feuilles : 7745
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            17         1            12
+  3           105        11            87
+  4           451       292          3103
+  5           397       310          2390
+  6           274       248          1672
+  7            98        93           653
+  8            26        26           195
+
+Distribution articles par feuille :
+  min=1  P25=2  median=5  P75=10  P90=19  max=62
+
+Temps d'execution : 1.4s

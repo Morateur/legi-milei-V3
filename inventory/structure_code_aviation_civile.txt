@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code de l'aviation civile
+========================================================================
+Sections totales (tous niveaux) : 473
+Sections feuilles (= unite de classement) : 294
+Articles dans les feuilles : 2312
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             0
+  2            27         4            18
+  3           112        35           465
+  4           198       134          1080
+  5           104        95           785
+  6            24        22           147
+  7             4         4            13
+
+Distribution articles par feuille :
+  min=1  P25=2  median=5  P75=10  P90=19  max=46
+
+Temps d'execution : 0.4s

@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code du travail
+========================================================================
+Sections totales (tous niveaux) : 10567
+Sections feuilles (= unite de classement) : 7092
+Articles dans les feuilles : 45739
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             6         0             0
+  2           108         2            50
+  3           510        93           720
+  4          1378       613          4079
+  5          2597      1576         10506
+  6          2853      2161         15328
+  7          2066      1658         12239
+  8           928       870          6014
+  9           121       119           610
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=8  P90=14  max=186
+
+Temps d'execution : 7.7s

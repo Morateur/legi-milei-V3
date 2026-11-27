@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code des juridictions financières
+========================================================================
+Sections totales (tous niveaux) : 972
+Sections feuilles (= unite de classement) : 677
+Articles dans les feuilles : 5015
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            12         1            12
+  3            38        11           274
+  4            95        43           807
+  5           278       185          2214
+  6           255       184          1269
+  7           189       160          1162
+  8            91        81           594
+  9            12        12            83
+
+Distribution articles par feuille :
+  min=1  P25=2  median=5  P75=10  P90=16  max=42
+
+Temps d'execution : 0.9s

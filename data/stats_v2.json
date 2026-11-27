@@ -1,0 +1,54 @@
+{
+  "updated_at": "2026-11-27 13:04:45",
+  "codes_count": 1,
+  "sections_count": 1270,
+  "articles_count": 7231,
+  "total_spent_usd": 10.2276,
+  "categories": {
+    "FACULTATIF": 1004,
+    "A_SUPPRIMER": 148,
+    "INDISPENSABLE": 118
+  },
+  "vehicles": {
+    "DECRET_CE": 560,
+    "DECRET_SIMPLE": 229,
+    "NEGOCIATION_UE": 21,
+    "AUCUN": 101,
+    "LOI_ORDINAIRE": 359
+  },
+  "actions": {
+    "SIMPLIFIER_REDACTION": 885,
+    "ABROGER": 149,
+    "CONSERVER": 101,
+    "FUSIONNER_DROIT_COMMUN": 109,
+    "DECLASSER_REGLEMENTAIRE": 26
+  },
+  "v1_comparison": {
+    "matched_sections": 1193,
+    "agreement_pct": 45.18,
+    "v1_low_conf_count": 417,
+    "v2_low_conf_count": 3,
+    "v1_abroge_hallucinations": 213
+  },
+  "codes": [
+    {
+      "code_slug": "code_commerce",
+      "code_titre": "Code de commerce",
+      "model": "claude-opus-5-5",
+      "sections": 1270,
+      "articles": 7231,
+      "indispensable": 118,
+      "facultatif": 1004,
+      "a_supprimer": 148,
+      "pct_indispensable": 9.29,
+      "pct_facultatif": 79.06,
+      "pct_a_supprimer": 11.65,
+      "decret_sections": 789,
+      "pct_decret": 62.13,
+      "loi_sections": 359,
+      "ue_sections": 21,
+      "v1_agreement_pct": 45.2,
+      "cost_usd": 10.2276
+    }
+  ]
+}

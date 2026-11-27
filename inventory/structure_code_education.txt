@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code de l'éducation
+========================================================================
+Sections totales (tous niveaux) : 2110
+Sections feuilles (= unite de classement) : 1434
+Articles dans les feuilles : 14476
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            14         0             0
+  3            85         1             1
+  4           373       135          1992
+  5           811       575          5967
+  6           594       523          5564
+  7           174       151          1499
+  8            57        49           391
+
+Distribution articles par feuille :
+  min=1  P25=3  median=7  P75=13  P90=22  max=117
+
+Temps d'execution : 2.0s

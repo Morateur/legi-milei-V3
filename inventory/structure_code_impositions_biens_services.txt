@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code des impositions sur les biens et services
+========================================================================
+Sections totales (tous niveaux) : 641
+Sections feuilles (= unite de classement) : 467
+Articles dans les feuilles : 2020
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2             5         0             6
+  3            27         2             6
+  4            67        30           106
+  5           149        98           569
+  6           184       151           559
+  7           127       107           478
+  8            77        76           353
+  9             3         3            13
+
+Distribution articles par feuille :
+  min=1  P25=2  median=3  P75=5  P90=9  max=27
+
+Temps d'execution : 0.5s

@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code général de la propriété des personnes publiques
+========================================================================
+Sections totales (tous niveaux) : 710
+Sections feuilles (= unite de classement) : 409
+Articles dans les feuilles : 1818
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            12         2             4
+  3            30         0             2
+  4            98         3            14
+  5           185       111           532
+  6           176       124           502
+  7           125        94           369
+  8            76        71           371
+  9             6         4            88
+
+Distribution articles par feuille :
+  min=1  P25=1  median=2  P75=6  P90=10  max=66
+
+Temps d'execution : 0.6s

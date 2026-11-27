@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code de l'expropriation pour cause d'utilité publique
+========================================================================
+Sections totales (tous niveaux) : 261
+Sections feuilles (= unite de classement) : 159
+Articles dans les feuilles : 1002
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             1
+  2            18         1            12
+  3            73        13            68
+  4           110        93           606
+  5            47        43           330
+  6             9         9            20
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=8  P90=13  max=45
+
+Temps d'execution : 0.2s

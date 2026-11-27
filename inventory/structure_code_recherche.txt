@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code de la recherche
+========================================================================
+Sections totales (tous niveaux) : 541
+Sections feuilles (= unite de classement) : 338
+Articles dans les feuilles : 1485
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            10         0             0
+  3            48         0             0
+  4           269       151           641
+  5           126       103           563
+  6            80        78           329
+  7             6         6            23
+
+Distribution articles par feuille :
+  min=1  P25=2  median=3  P75=6  P90=10  max=25
+
+Temps d'execution : 0.4s

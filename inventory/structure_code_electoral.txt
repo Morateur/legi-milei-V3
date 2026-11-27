@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code électoral
+========================================================================
+Sections totales (tous niveaux) : 598
+Sections feuilles (= unite de classement) : 410
+Articles dans les feuilles : 3430
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             3         0             0
+  2            51        16           112
+  3           131        64           475
+  4           324       256          2213
+  5            85        70           745
+  6             4         4            28
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=9  P90=18  max=96
+
+Temps d'execution : 0.7s

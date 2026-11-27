@@ -1,0 +1,223 @@
+"""
+Préparation des livrables publics pour GitHub & GitHub Pages :
+- data/classifications_v2.csv
+- data/summary_v2.csv
+- data/stats_v2.json
+- analyses/<code_slug>_v2.pdf
+- docs/index.html (explorateur HTML interactif autonome pour GitHub Pages)
+- README.md mis à jour avec les chiffres réels des codes traités
+"""
+from __future__ import annotations
+from collections import Counter, defaultdict
+import csv
+from datetime import datetime
+import json
+from pathlib import Path
+
+from . import db, diff_v1, reporting
+from .config import DB_PATH, PROJECT_ROOT
+
+DATA_DIR = PROJECT_ROOT / "data"
+ANALYSES_DIR = PROJECT_ROOT / "analyses"
+DOCS_DIR = PROJECT_ROOT / "docs"
+
+
+def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ANALYSES_DIR.mkdir(parents=True, exist_ok=True)
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+
+    rows = db.effective_classifications(db_path=db_path)
+    if not rows:
+        raise ValueError("Aucune classification v2 en base à publier.")
+
+    # 1. CSV global
+    csv_global = reporting.export_csv(DATA_DIR / "classifications_v2.csv", db_path=db_path)
+
+    # 2. Agrégats par code
+    by_code: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        by_code[r["code_slug"]].append(r)
+
+    summary_rows: list[dict] = []
+    pdfs_generated: list[str] = []
+
+    for slug, items in sorted(by_code.items(), key=lambda kv: -len(kv[1])):
+        n = len(items)
+        arts = sum(int(i["nb_articles"] or 0) for i in items)
+        c_i = sum(1 for i in items if i["categorie"] == "INDISPENSABLE")
+        c_f = sum(1 for i in items if i["categorie"] == "FACULTATIF")
+        c_s = sum(1 for i in items if i["categorie"] == "A_SUPPRIMER")
+        c_dec = sum(1 for i in items if i["vehicule_juridique"] in ("DECRET_SIMPLE", "DECRET_CE"))
+        c_loi = sum(1 for i in items if i["vehicule_juridique"] in ("LOI_ORDINAIRE", "LOI_ORGANIQUE"))
+        c_ue = sum(1 for i in items if i["vehicule_juridique"] == "NEGOCIATION_UE")
+        cost = sum(float(i["cost_usd"] or 0.0) for i in items)
+        models = Counter(i["model_used"] for i in items)
+        main_model = models.most_common(1)[0][0]
+        v1_cmp = diff_v1.compare_v1_vs_v2(code_slug=slug, db_path=db_path)
+
+        summary_rows.append({
+            "code_slug": slug,
+            "code_titre": items[0]["code_titre"],
+            "model": main_model,
+            "sections": n,
+            "articles": arts,
+            "indispensable": c_i,
+            "facultatif": c_f,
+            "a_supprimer": c_s,
+            "pct_indispensable": round(c_i * 100.0 / n, 2),
+            "pct_facultatif": round(c_f * 100.0 / n, 2),
+            "pct_a_supprimer": round(c_s * 100.0 / n, 2),
+            "decret_sections": c_dec,
+            "pct_decret": round(c_dec * 100.0 / n, 2),
+            "loi_sections": c_loi,
+            "ue_sections": c_ue,
+            "v1_agreement_pct": round(v1_cmp["agreement_pct"], 1),
+            "cost_usd": round(cost, 4),
+        })
+
+        pdf_path = reporting.build_pdf_report(slug, out_path=ANALYSES_DIR / f"{slug}_v2.pdf", db_path=db_path)
+        pdfs_generated.append(pdf_path.name)
+
+    summary_csv = DATA_DIR / "summary_v2.csv"
+    with summary_csv.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(summary_rows[0].keys()))
+        w.writeheader()
+        w.writerows(summary_rows)
+
+    # 3. Stats JSON globales
+    gstats = db.global_stats(db_path=db_path)
+    v1_global = diff_v1.compare_v1_vs_v2(db_path=db_path)
+    stats_payload = {
+        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "codes_count": len(summary_rows),
+        "sections_count": len(rows),
+        "articles_count": sum(r["articles"] for r in summary_rows),
+        "total_spent_usd": round(gstats["total_spent_usd"], 4),
+        "categories": gstats["categories"],
+        "vehicles": gstats["vehicles"],
+        "actions": gstats["actions"],
+        "v1_comparison": {
+            "matched_sections": v1_global["matched_sections"],
+            "agreement_pct": round(v1_global["agreement_pct"], 2),
+            "v1_low_conf_count": v1_global["v1_low_conf_count"],
+            "v2_low_conf_count": v1_global["v2_low_conf_count"],
+            "v1_abroge_hallucinations": v1_global["v1_abroge_hallucinations"],
+        },
+        "codes": summary_rows,
+    }
+    stats_json = DATA_DIR / "stats_v2.json"
+    stats_json.write_text(json.dumps(stats_payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # 4. Dashboard HTML interactif pour GitHub Pages (docs/index.html)
+    dashboard = reporting.build_html_dashboard(DOCS_DIR / "index.html", db_path=db_path)
+    (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
+
+    # 5. README.md à jour avec les résultats réels
+    _write_readme(stats_payload, summary_rows)
+
+    return {
+        "csv": str(csv_global),
+        "summary_csv": str(summary_csv),
+        "stats_json": str(stats_json),
+        "dashboard": str(dashboard),
+        "pdfs": pdfs_generated,
+        "codes_count": len(summary_rows),
+        "sections_count": len(rows),
+    }
+
+
+def _write_readme(stats: dict, summary_rows: list[dict]) -> None:
+    tot_sec = stats["sections_count"]
+    tot_art = stats["articles_count"]
+    cats = stats["categories"]
+    vehs = stats["vehicles"]
+    n_i = cats.get("INDISPENSABLE", 0)
+    n_f = cats.get("FACULTATIF", 0)
+    n_s = cats.get("A_SUPPRIMER", 0)
+    n_dec = vehs.get("DECRET_CE", 0) + vehs.get("DECRET_SIMPLE", 0)
+    n_loi = vehs.get("LOI_ORDINAIRE", 0) + vehs.get("LOI_ORGANIQUE", 0)
+    v1c = stats["v1_comparison"]
+
+    code_lines = [
+        "| Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Modif. par décret | Rapport PDF |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for r in summary_rows:
+        code_lines.append(
+            f"| **{r['code_titre']}** | `{r['model']}` | {r['sections']:,} | {r['articles']:,} | "
+            f"{r['pct_indispensable']:.1f} % | {r['pct_facultatif']:.1f} % | {r['pct_a_supprimer']:.1f} % | "
+            f"**{r['pct_decret']:.1f} %** | [PDF](analyses/{r['code_slug']}_v2.pdf) |"
+        )
+    table_md = "\n".join(code_lines).replace(",", " ")
+
+    readme = f"""# Legi-Milei V3 — Simplification du droit français (Claude Opus 5.5)
+
+Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/anonyme2704/legi-milei) (après la v1 Mistral Small 4 et la [V2 DeepSeek V4](https://github.com/anonyme2704/legi-milei-V2)), propulsée par **Claude Opus 5.5** (Batch API + Prompt Caching + sorties JSON structurées) sur le snapshot officiel LEGI DILA.
+
+> **Question centrale posée à chaque section en vigueur :**
+> *« Cette disposition est-elle indispensable au fonctionnement de la société et au développement économique ? »*
+
+---
+
+## Résultats actuels (mise à jour : {stats['updated_at'][:10]})
+
+| Métrique | Valeur |
+|---|---|
+| **Codes analysés (v2)** | **{stats['codes_count']}** (enrichissement progressif code par code) |
+| **Sections actives analysées** | **{tot_sec:,}** |
+| **Articles en vigueur couverts** | **{tot_art:,}** |
+| **🟢 INDISPENSABLE** | **{n_i:,}** ({n_i*100/tot_sec:.1f} %) |
+| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **{n_f:,}** ({n_f*100/tot_sec:.1f} %) |
+| **🔴 À SUPPRIMER** *(abrogation sèche)* | **{n_s:,}** ({n_s*100/tot_sec:.1f} %) |
+| **Modifiable par décret (sans vote du Parlement)** | **{n_dec:,}** ({n_dec*100/tot_sec:.1f} %) |
+| **Relevant de la Loi (art. 34 Const.)** | **{n_loi:,}** ({n_loi*100/tot_sec:.1f} %) |
+| **Coût API cumulé (Batch -50 % + Cache)** | **${stats['total_spent_usd']:.2f}** |
+
+### Détail par code
+
+{table_md}
+
+### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
+
+Sur les **{v1c['matched_sections']:,} sections communes** :
+- **Taux d'accord de catégorie** : **{v1c['agreement_pct']:.1f} %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
+- **Confiances cassées (≤ 30 %)** : **{v1c['v1_low_conf_count']:,} en v1 → {v1c['v2_low_conf_count']:,} en v2**.
+- **Faux drapeaux `ABROGE` sur articles en vigueur** : **{v1c['v1_abroge_hallucinations']:,} en v1 → 0 en v2**.
+
+---
+
+## Explorer les résultats
+
+- **Explorateur interactif en ligne (GitHub Pages)** : **[anonyme2704.github.io/legi-milei-V3](https://anonyme2704.github.io/legi-milei-V3/)** (source : [`docs/index.html`](docs/index.html)) — filtrage instantané par code, catégorie, véhicule juridique (`DECRET_SIMPLE`, `DECRET_CE`, `LOI_ORDINAIRE`, `NEGOCIATION_UE`), action recommandée, drapeaux (`SURTRANSPOSITION_UE`, `RENTE_CORPORATISTE`, `REGALIEN`, `UE`, `CONST`…), et recherche plein texte.
+- **Données brutes** : [`data/classifications_v2.csv`](data/classifications_v2.csv), [`data/summary_v2.csv`](data/summary_v2.csv), [`data/stats_v2.json`](data/stats_v2.json).
+- **Rapports PDF par code** : dossier [`analyses/`](analyses/).
+- **Méthodologie complète v2** : [`methodology/grille_milei_v2.md`](methodology/grille_milei_v2.md).
+
+---
+
+## Architecture & reproductibilité
+
+Le pipeline supporte **Anthropic Claude 5.5** (`claude-opus`, `claude-sonnet`, `claude-haiku`) et **Google Gemini** (`gemini-flash`, `gemini-pro`, `gemini-argon`) en mode **Batch API (-50 %)** + **Prompt Caching (-90 à -95 %)**, avec garde-fous budgétaires (`--max-budget-usd`) et escalade 2 passes.
+
+```bash
+# Estimer le coût par modèle et par vague avant exécution
+python legi_milei.py estimate --budget 30
+
+# Soumettre un code complet en Batch API Opus 5.5
+python legi_milei.py submit-batch code_commerce --model claude-opus --max-budget-usd 12
+
+# Collecter les résultats et reconstruire data/, analyses/, docs/index.html et README.md
+python legi_milei.py collect
+python legi_milei.py publish
+```
+
+---
+
+## Licence
+
+- Code : MIT ([`LICENSE`](LICENSE)).
+- Analyses (CSV, JSON, PDF, dashboard) : CC-BY-4.0.
+- Les textes des lois ne sont pas redistribués dans ce dépôt : ils proviennent des snapshots Open Data LEGI publiés par la DILA ([legifrance.gouv.fr](https://www.legifrance.gouv.fr)).
+"""
+    (PROJECT_ROOT / "README.md").write_text(readme, encoding="utf-8")

@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code des postes et des communications électroniques
+========================================================================
+Sections totales (tous niveaux) : 919
+Sections feuilles (= unite de classement) : 668
+Articles dans les feuilles : 4581
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             0
+  2            27         0             0
+  3            99        32           405
+  4           209       124          1139
+  5           290       244          2243
+  6           162       140           842
+  7           128       128           271
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=8  P90=15  max=68
+
+Temps d'execution : 0.8s

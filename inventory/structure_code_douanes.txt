@@ -1,0 +1,20 @@
+========================================================================
+Structure du Code des douanes
+========================================================================
+Sections totales (tous niveaux) : 450
+Sections feuilles (= unite de classement) : 338
+Articles dans les feuilles : 2039
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1            25         5            63
+  2           101        64           857
+  3           146       105           541
+  4           134       120           438
+  5            44        44           147
+
+Distribution articles par feuille :
+  min=1  P25=1  median=2  P75=6  P90=11  max=426
+
+Temps d'execution : 0.3s

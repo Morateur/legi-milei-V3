@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code de procédure civile
+========================================================================
+Sections totales (tous niveaux) : 777
+Sections feuilles (= unite de classement) : 560
+Articles dans les feuilles : 4723
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1            11         1            12
+  2            61        19           361
+  3           173       106          1205
+  4           259       197          1885
+  5           155       123          1092
+  6           104       101           819
+  7            11        10            36
+  8             3         3            20
+
+Distribution articles par feuille :
+  min=1  P25=3  median=5  P75=11  P90=18  max=76
+
+Temps d'execution : 0.6s

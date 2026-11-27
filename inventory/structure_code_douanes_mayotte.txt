@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code des douanes de Mayotte
+========================================================================
+Sections totales (tous niveaux) : 250
+Sections feuilles (= unite de classement) : 172
+Articles dans les feuilles : 421
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             1         0             0
+  2            14         2            13
+  3            49        24            82
+  4            79        48           122
+  5            79        70           162
+  6            28        28            42
+
+Distribution articles par feuille :
+  min=1  P25=1  median=1  P75=3  P90=6  max=14
+
+Temps d'execution : 0.2s

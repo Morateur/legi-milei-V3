@@ -1,0 +1,18 @@
+========================================================================
+Structure du Code de déontologie des architectes
+========================================================================
+Sections totales (tous niveaux) : 13
+Sections feuilles (= unite de classement) : 10
+Articles dans les feuilles : 49
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         3             3
+  2             3         1             2
+  3             6         6            44
+
+Distribution articles par feuille :
+  min=1  P25=1  median=6  P75=9  P90=10  max=10
+
+Temps d'execution : 0.0s

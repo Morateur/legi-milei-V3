@@ -1,0 +1,20 @@
+========================================================================
+Structure du Code de la voirie routière
+========================================================================
+Sections totales (tous niveaux) : 205
+Sections feuilles (= unite de classement) : 144
+Articles dans les feuilles : 867
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            14         0             0
+  3            54        23           174
+  4            98        84           452
+  5            37        37           269
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=9  P90=13  max=31
+
+Temps d'execution : 0.2s

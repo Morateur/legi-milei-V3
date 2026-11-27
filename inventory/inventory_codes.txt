@@ -1,0 +1,83 @@
+Inventaire LEGI - codes en vigueur
+Total: 77 textes
+Total articles: 487,308
+
+ID                     Nat      Etat            Art  Titre
+----------------------------------------------------------------------------------------------------
+LEGITEXT000006072665   CODE     VIGUEUR       47295  Code de la santé publique
+LEGITEXT000006072050   CODE     VIGUEUR       41815  Code du travail
+LEGITEXT000006073189   CODE     VIGUEUR       33374  Code de la sécurité sociale.
+LEGITEXT000006071367   CODE     MODIFIE       32617  Code rural
+LEGITEXT000006069577   CODE     VIGUEUR       22832  Code général des impôts, CGI.
+LEGITEXT000006074220   CODE     VIGUEUR       18895  Code de l'environnement
+LEGITEXT000006072026   CODE     VIGUEUR       17864  Code monétaire et financier
+LEGITEXT000006070633   CODE     VIGUEUR       17859  Code général des collectivités territoriales
+LEGITEXT000005634379   CODE     VIGUEUR       17816  Code de commerce
+LEGITEXT000006071154   CODE     VIGUEUR       14857  Code de procédure pénale
+LEGITEXT000006074096   CODE     VIGUEUR       14099  Code de la construction et de l'habitation.
+LEGITEXT000023086525   CODE     VIGUEUR       13615  Code des transports
+LEGITEXT000006071191   CODE     VIGUEUR       12471  Code de l'éducation
+LEGITEXT000006074075   CODE     VIGUEUR       10073  Code de l'urbanisme
+LEGITEXT000006074069   CODE     VIGUEUR        9955  Code de l'action sociale et des familles
+LEGITEXT000006073984   CODE     VIGUEUR        8692  Code des assurances
+LEGITEXT000006071307   CODE     VIGUEUR        8281  Code de la défense.
+LEGITEXT000025503132   CODE     VIGUEUR        6692  Code de la sécurité intérieure
+LEGITEXT000006070721   CODE     VIGUEUR        6357  Code civil
+LEGITEXT000006070158   CODE     VIGUEUR        6287  Code de l'entrée et du séjour des étrangers et du droit d'asile.
+LEGITEXT000006069565   CODE     VIGUEUR        6131  Code de la consommation
+LEGITEXT000023983208   CODE     VIGUEUR        5868  Code de l'énergie
+LEGITEXT000020908868   CODE     VIGUEUR        5361  Code du cinéma et de l'image animée
+LEGITEXT000006069574   CODE     VIGUEUR        5034  Code général des impôts, annexe III, CGIANIII.
+LEGITEXT000006070162   CODE     VIGUEUR        4988  Code des communes
+LEGITEXT000006071318   CODE     VIGUEUR        4854  Code du sport.
+LEGITEXT000006070249   CODE     VIGUEUR        4560  Code des juridictions financières
+LEGITEXT000006071164   CODE     VIGUEUR        4528  Code de l'organisation judiciaire
+LEGITEXT000006070716   CODE     VIGUEUR        4511  Code de procédure civile
+LEGITEXT000006074068   CODE     MODIFIE        4375  Code des pensions militaires d'invalidité et des victimes de la guerre.
+LEGITEXT000006070987   CODE     VIGUEUR        4323  Code des postes et des communications électroniques
+LEGITEXT000006069414   CODE     VIGUEUR        3997  Code de la propriété intellectuelle
+LEGITEXT000006070719   CODE     VIGUEUR        3690  Code pénal
+LEGITEXT000006069569   CODE     VIGUEUR        3486  Code général des impôts, annexe II, CGIANII.
+LEGITEXT000006070239   CODE     VIGUEUR        3442  Code électoral
+LEGITEXT000044416551   CODE     VIGUEUR        3269  Code général de la fonction publique
+LEGITEXT000006069583   CODE     VIGUEUR        3228  Livre des procédures fiscales
+LEGITEXT000006074228   CODE     VIGUEUR        3029  Code de la route.
+LEGITEXT000006074236   CODE     VIGUEUR        2977  Code du patrimoine
+LEGITEXT000006070933   CODE     VIGUEUR        2894  Code de justice administrative
+LEGITEXT000006074067   CODE     VIGUEUR        2491  Code de la mutualité
+LEGITEXT000006069576   CODE     VIGUEUR        2425  Code général des impôts, annexe IV, CGIANIV.
+LEGITEXT000045476241   CODE     VIGUEUR        2371  Code pénitentiaire
+LEGITEXT000037701019   CODE     VIGUEUR        2332  Code de la commande publique
+LEGITEXT000006074234   CODE     VIGUEUR        2317  Code de l'aviation civile
+LEGITEXT000006071366   CODE     VIGUEUR        2181  Code rural ancien
+LEGITEXT000044595989   CODE     VIGUEUR        2051  Code des impositions sur les biens et services
+LEGITEXT000006071570   CODE     VIGUEUR        1896  Code des douanes
+LEGITEXT000025244092   CODE     VIGUEUR        1881  Code forestier (nouveau)
+LEGITEXT000006074073   CODE     VIGUEUR        1831  Code du tourisme.
+LEGITEXT000006070299   CODE     VIGUEUR        1804  Code général de la propriété des personnes publiques.
+LEGITEXT000006071335   CODE     VIGUEUR        1754  Code du service national
+LEGITEXT000006071190   CODE     VIGUEUR        1411  Code de la recherche
+LEGITEXT000006070300   CODE     VIGUEUR        1154  Code des communes de la Nouvelle-Calédonie
+LEGITEXT000006074233   CODE     VIGUEUR        1154  Code des ports maritimes
+LEGITEXT000006070208   CODE     VIGUEUR        1016  Code du domaine de l'Etat
+LEGITEXT000025024948   CODE     VIGUEUR         979  Code des procédures civiles d'exécution
+LEGITEXT000023501962   CODE     VIGUEUR         963  Code minier (nouveau)
+LEGITEXT000006071360   CODE     VIGUEUR         917  Code de justice militaire.
+LEGITEXT000006074224   CODE     VIGUEUR         907  Code de l'expropriation pour cause d'utilité publique
+LEGITEXT000006070667   CODE     VIGUEUR         777  Code de la voirie routière
+LEGITEXT000039086952   CODE     VIGUEUR         762  Code de la justice pénale des mineurs
+LEGITEXT000006075116   CODE     VIGUEUR         744  Code de l'artisanat
+LEGITEXT000031366350   CODE     VIGUEUR         726  Code des relations entre le public et l'administration
+LEGITEXT000006070302   CODE     VIGUEUR         708  Code des pensions civiles et militaires de retraite
+LEGITEXT000006071785   CODE     VIGUEUR         599  Code minier
+LEGITEXT000006072637   CODE     VIGUEUR         563  Code de la famille et de l'aide sociale.
+LEGITEXT000006071645   CODE     VIGUEUR         407  Code des douanes de Mayotte
+LEGITEXT000006074237   CODE     VIGUEUR         399  Code du domaine public fluvial et de la navigation intérieure
+LEGITEXT000006069568   CODE     VIGUEUR         387  Code général des impôts annexe I, CGIANI.
+LEGITEXT000006071007   CODE     MODIFIE         343  Code de la Légion d'honneur et de la médaille militaire
+LEGITEXT000006072051   CODE     VIGUEUR         286  Code du travail maritime
+LEGITEXT000006071188   CODE     VIGUEUR         166  Code disciplinaire et pénal de la marine marchande.
+LEGITEXT000006074066   CODE     VIGUEUR         133  Code des pensions de retraite des marins français du commerce, de pêche ou de plaisance
+LEGITEXT000006074235   CODE     VIGUEUR          80  Code du domaine de l'Etat et des collectivités publiques applicable à la collectivité territoriale de Mayotte
+LEGITEXT000006070666   CODE     VIGUEUR          53  Code des instruments monétaires et des médailles
+LEGITEXT000006074232   CODE     VIGUEUR          49  Code de déontologie des architectes

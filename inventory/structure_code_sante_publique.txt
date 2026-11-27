@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code de la santé publique
+========================================================================
+Sections totales (tous niveaux) : 8237
+Sections feuilles (= unite de classement) : 5934
+Articles dans les feuilles : 54310
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             6         0             0
+  2            70         5            71
+  3           295        89           553
+  4           784       235          1659
+  5          2066      1409         17842
+  6          2306      1726         16628
+  7          2007      1786         15326
+  8           661       642          5463
+  9            42        42           359
+
+Distribution articles par feuille :
+  min=1  P25=3  median=6  P75=11  P90=20  max=174
+
+Temps d'execution : 8.6s

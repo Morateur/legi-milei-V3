@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code du tourisme
+========================================================================
+Sections totales (tous niveaux) : 466
+Sections feuilles (= unite de classement) : 297
+Articles dans les feuilles : 1957
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2             8         0             0
+  3            48         1             1
+  4           114        56           383
+  5           183       134          1090
+  6           106       101           626
+  7             5         5            26
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=8  P90=14  max=44
+
+Temps d'execution : 0.4s

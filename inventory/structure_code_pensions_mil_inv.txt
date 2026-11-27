@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code des pensions militaires d'invalidité et des victimes de la guerre
+========================================================================
+Sections totales (tous niveaux) : 1257
+Sections feuilles (= unite de classement) : 805
+Articles dans les feuilles : 4354
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             7         0             2
+  2            41         2            13
+  3           173        23           180
+  4           426       230          1181
+  5           414       357          2001
+  6           187       184          1052
+  7             9         9            61
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=11  max=39
+
+Temps d'execution : 1.3s

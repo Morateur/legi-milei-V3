@@ -1,0 +1,359 @@
+"""
+Extracteur & cartographe LEGI v2 :
+- Supporte LEGI_EXTRACTED_ROOT via .env (évite de dupliquer les 7 Go XML)
+- Détecte automatiquement la nature juridique (L. / LO. / R. / D. / A. / mixte)
+- Corrige le bug de troncature de la v1 (gère aussi les sections <= 15 articles très longs)
+- Corrige le bug de cartographie v1 qui ignorait les articles directs des sections non-feuilles
+"""
+from __future__ import annotations
+from collections import Counter
+import csv
+from dataclasses import dataclass, field
+import html
+import os
+from pathlib import Path
+import re
+
+from .config import INVENTORY_DIR, PROJECT_ROOT
+from . import codes as _codes
+
+TITRE_TA_RE = re.compile(r"<TITRE_TA>(.*?)</TITRE_TA>", re.DOTALL)
+ATTR_RE = re.compile(r'(\w+)="([^"]*)"')
+LINK_SECTION_RE = re.compile(r"<LIEN_SECTION_TA([^>]*)>(.*?)</LIEN_SECTION_TA>", re.DOTALL)
+LINK_ART_RE = re.compile(r"<LIEN_ART([^>]*)/>")
+ETAT_RE = re.compile(r"<ETAT>(.*?)</ETAT>")
+NUM_RE = re.compile(r"<NUM>(.*?)</NUM>", re.DOTALL)
+DATE_DEBUT_RE = re.compile(r"<DATE_DEBUT>(.*?)</DATE_DEBUT>")
+DATE_FIN_RE = re.compile(r"<DATE_FIN>(.*?)</DATE_FIN>")
+CONTENU_RE = re.compile(r"<CONTENU>(.*?)</CONTENU>", re.DOTALL)
+TAG_RE = re.compile(r"<[^>]+>")
+
+
+def get_extracted_root() -> Path:
+    env_path = os.environ.get("LEGI_EXTRACTED_ROOT")
+    if env_path:
+        return Path(env_path)
+    return (
+        PROJECT_ROOT
+        / "extracted"
+        / "legi"
+        / "global"
+        / "code_et_TNC_en_vigueur"
+        / "code_en_vigueur"
+        / "LEGI"
+    )
+
+
+def _id_to_relpath(id_: str, kind: str) -> tuple[Path, str, str]:
+    if kind == "ARTI":
+        prefix, sub, type_dir = "LEGIARTI", "article", "ARTI"
+    elif kind == "SCTA":
+        prefix, sub, type_dir = "LEGISCTA", "section_ta", "SCTA"
+    else:
+        raise ValueError(f"Type inconnu: {kind}")
+    digits = id_.replace(prefix, "")
+    parts = [digits[i : i + 2] for i in range(0, 10, 2)]
+    return Path(*parts, f"{id_}.xml"), sub, type_dir
+
+
+def _legitext_folder(code_legitext_id: str, extracted_root: Path | None = None) -> Path:
+    root = extracted_root or get_extracted_root()
+    digits = code_legitext_id.replace("LEGITEXT", "")
+    parts = [digits[i : i + 2] for i in range(0, 10, 2)]
+    return root / "TEXT" / parts[0] / parts[1] / parts[2] / parts[3] / parts[4] / code_legitext_id
+
+
+def _section_path(section_id: str, code_legitext_id: str, extracted_root: Path | None = None) -> Path:
+    rel, sub, type_dir = _id_to_relpath(section_id, "SCTA")
+    return _legitext_folder(code_legitext_id, extracted_root) / sub / "LEGI" / type_dir / rel
+
+
+def _article_path(article_id: str, code_legitext_id: str, extracted_root: Path | None = None) -> Path:
+    rel, sub, type_dir = _id_to_relpath(article_id, "ARTI")
+    return _legitext_folder(code_legitext_id, extracted_root) / sub / "LEGI" / type_dir / rel
+
+
+def detect_article_nature(num: str, path_hint: str = "") -> str:
+    """Identifie la nature juridique d'un article à partir de son numéro (L., LO., R., D., A.)."""
+    s = (num or "").strip().upper()
+    if s.startswith("LO") or s.startswith("L.O"):
+        return "LO"
+    if s.startswith("L"):
+        return "L"
+    if s.startswith("R"):
+        return "R"
+    if s.startswith("D"):
+        return "D"
+    if s.startswith("A"):
+        return "A"
+    # Codes sans préfixe (ex: Code civil, Code pénal ancien) -> vérifier le chemin
+    p = (path_hint or "").lower()
+    if "réglementaire" in p or "reglementaire" in p:
+        return "R"
+    return "L"
+
+
+def detect_dominant_nature(articles: list[Article], path_hint: str = "") -> str:
+    if not articles:
+        return "INCONNUE"
+    counts = Counter(detect_article_nature(a.num, path_hint) for a in articles)
+    total = len(articles)
+    top_nat, top_n = counts.most_common(1)[0]
+    labels = {
+        "L": "Législative (L. — Loi ordinaire)",
+        "LO": "Législative organique (LO.)",
+        "R": "Réglementaire (R. — Décret en Conseil d'État)",
+        "D": "Réglementaire (D. — Décret simple)",
+        "A": "Réglementaire (A. — Arrêté)",
+    }
+    if top_n / total >= 0.8:
+        return labels.get(top_nat, top_nat)
+    summary = ", ".join(f"{k}:{v}" for k, v in counts.most_common())
+    return f"Mixte ({summary})"
+
+
+@dataclass
+class Article:
+    id: str
+    num: str
+    etat: str
+    date_debut: str
+    date_fin: str
+    contenu: str
+
+    def to_text(self, max_article_chars: int = 12_000) -> str:
+        body = self.contenu
+        if len(body) > max_article_chars:
+            half = max_article_chars // 2 - 40
+            body = (
+                body[:half]
+                + f"\n[... article tronqué : {len(self.contenu):,} car. au total ...]\n"
+                + body[-half:]
+            )
+        return f"Article {self.num} (en vigueur depuis {self.date_debut or '?'})\n{body}"
+
+
+@dataclass
+class Section:
+    id: str
+    title: str
+    path: str
+    code_id: str
+    code_titre: str
+    depth: int
+    articles: list[Article] = field(default_factory=list)
+    sub_section_ids: list[str] = field(default_factory=list)
+    nb_abroges_skipped: int = 0
+
+
+def _clean_text(html_text: str) -> str:
+    txt = TAG_RE.sub(" ", html_text)
+    txt = html.unescape(txt)
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt
+
+
+def parse_article_xml(xml_text: str, art_id: str) -> Article:
+    num = NUM_RE.search(xml_text)
+    etat = ETAT_RE.search(xml_text)
+    dd = DATE_DEBUT_RE.search(xml_text)
+    df = DATE_FIN_RE.search(xml_text)
+    cont = CONTENU_RE.search(xml_text)
+    return Article(
+        id=art_id,
+        num=(num.group(1).strip() if num else ""),
+        etat=(etat.group(1).strip() if etat else ""),
+        date_debut=(dd.group(1).strip() if dd else ""),
+        date_fin=(df.group(1).strip() if df else ""),
+        contenu=_clean_text(cont.group(1) if cont else ""),
+    )
+
+
+def load_section(
+    section_id: str,
+    code_legitext_id: str,
+    *,
+    extracted_root: Path | None = None,
+) -> Section | None:
+    p = _section_path(section_id, code_legitext_id, extracted_root)
+    if not p.exists():
+        return None
+    xml = p.read_text(encoding="utf-8", errors="ignore")
+    title_m = TITRE_TA_RE.search(xml)
+    title = _clean_text(title_m.group(1)) if title_m else ""
+
+    sub_section_ids: list[str] = []
+    for m in LINK_SECTION_RE.finditer(xml):
+        attrs = dict(ATTR_RE.findall(m.group(1)))
+        sid = attrs.get("id", "")
+        if sid and attrs.get("etat", "").upper() == "VIGUEUR":
+            sub_section_ids.append(sid)
+
+    article_ids: list[str] = []
+    abroges = 0
+    for m in LINK_ART_RE.finditer(xml):
+        attrs = dict(ATTR_RE.findall(m.group(1)))
+        etat = attrs.get("etat", "").upper()
+        if etat != "VIGUEUR":
+            abroges += 1
+            continue
+        aid = attrs.get("id", "")
+        if aid:
+            article_ids.append(aid)
+
+    articles: list[Article] = []
+    for art_id in article_ids:
+        ap = _article_path(art_id, code_legitext_id, extracted_root)
+        if not ap.exists():
+            continue
+        art = parse_article_xml(ap.read_text(encoding="utf-8", errors="ignore"), art_id)
+        if art.contenu:
+            articles.append(art)
+
+    return Section(
+        id=section_id,
+        title=title,
+        path="",
+        code_id=code_legitext_id,
+        code_titre="",
+        depth=0,
+        articles=articles,
+        sub_section_ids=sub_section_ids,
+        nb_abroges_skipped=abroges,
+    )
+
+
+def build_section_payload(
+    section: Section,
+    *,
+    max_chars: int = 85_000,
+    max_article_chars: int = 12_000,
+) -> tuple[str, bool]:
+    """
+    Construit le texte des articles en exploitant les grandes fenêtres Claude/Gemini
+    tout en garantissant une borne stricte même si un seul article est géant.
+    """
+    rendered = [a.to_text(max_article_chars=max_article_chars) for a in section.articles]
+    total_chars = sum(len(b) for b in rendered)
+    if total_chars <= max_chars:
+        return "\n\n".join(rendered), False
+
+    # Échantillonnage stratifié (début / milieu / fin) jusqu'à respecter max_chars
+    n = len(rendered)
+    if n <= 6:
+        # Peu d'articles mais très longs : répartir équitablement le budget
+        per_art = max(1_500, (max_chars - 300) // max(1, n))
+        clipped = [
+            b[:per_art] + ("\n[... tronqué ...]" if len(b) > per_art else "")
+            for b in rendered
+        ]
+        header = (
+            f"[NOTE: section très longue ({total_chars:,} car. sur {n} articles). "
+            f"Chaque article a été plafonné à {per_art:,} car.]\n\n"
+        )
+        return header + "\n\n".join(clipped), True
+
+    # Sélection stratifiée priorisant début, milieu, fin
+    indices: list[int] = []
+    # Ordre de priorité : extrémités puis milieu puis remplissage régulier
+    step_candidates = (
+        [0, 1, 2, n - 1, n - 2, n // 2, n // 2 - 1, n // 2 + 1]
+        + list(range(3, n - 2, max(1, (n - 5) // 12)))
+    )
+    seen: set[int] = set()
+    budget = max_chars - 400
+    used = 0
+    for idx in step_candidates:
+        if 0 <= idx < n and idx not in seen:
+            block_len = len(rendered[idx]) + 2
+            if used + block_len <= budget or not indices:
+                seen.add(idx)
+                indices.append(idx)
+                used += block_len
+    indices.sort()
+    header = (
+        f"[NOTE: section longue ({n} articles, {total_chars:,} car.). "
+        f"Échantillon stratifié de {len(indices)} articles représentatifs (début, milieu, fin).]\n\n"
+    )
+    return header + "\n\n".join(rendered[i] for i in indices), True
+
+
+def estimate_tokens(text: str) -> int:
+    """Estimation prudente pour le français juridique (~3.3 caractères / token)."""
+    return max(1, int(len(text) / 3.3))
+
+
+def cartograph_code(slug: str, *, extracted_root: Path | None = None) -> Path:
+    """
+    Cartographie améliorée v2 d'un code LEGI :
+    contrairement à la v1, capture AUSSI les articles en vigueur rattachés directement
+    à une section non-feuille (articles introductifs de Titre/Chapitre).
+    """
+    cfg = _codes.CODES[slug]
+    legitext_id = cfg["legitext_id"]
+    folder = _legitext_folder(legitext_id, extracted_root)
+    struct_file = folder / "texte" / "struct" / f"{legitext_id}.xml"
+    if not struct_file.exists():
+        raise FileNotFoundError(
+            f"Snapshot LEGI introuvable pour {slug}: {struct_file}\n"
+            "Téléchargez l'archive LEGI DILA et renseignez LEGI_EXTRACTED_ROOT dans .env."
+        )
+
+    text = struct_file.read_text(encoding="utf-8", errors="ignore")
+    roots = []
+    for m in LINK_SECTION_RE.finditer(text):
+        attrs = dict(ATTR_RE.findall(m.group(1)))
+        if attrs.get("etat", "").upper() == "VIGUEUR":
+            roots.append(attrs.get("id", ""))
+
+    visited: set[str] = set()
+    rows: list[dict] = []
+
+    def walk(sid: str, depth: int, parent_path: list[str]):
+        if not sid or sid in visited:
+            return
+        visited.add(sid)
+        p = _section_path(sid, legitext_id, extracted_root)
+        if not p.exists():
+            return
+        xml = p.read_text(encoding="utf-8", errors="ignore")
+        tm = TITRE_TA_RE.search(xml)
+        title = _clean_text(tm.group(1)) if tm else ""
+        cur_path = parent_path + [title] if title else parent_path
+
+        subs = []
+        for m in LINK_SECTION_RE.finditer(xml):
+            attrs = dict(ATTR_RE.findall(m.group(1)))
+            if attrs.get("etat", "").upper() == "VIGUEUR":
+                subs.append(attrs.get("id", ""))
+
+        vigueur_arts = 0
+        for m in LINK_ART_RE.finditer(xml):
+            attrs = dict(ATTR_RE.findall(m.group(1)))
+            if attrs.get("etat", "").upper() == "VIGUEUR":
+                vigueur_arts += 1
+
+        # v2 fix : on enregistre toute section ayant des articles directs en vigueur
+        # (qu'elle soit feuille pure OU qu'elle contienne des articles introductifs avant sous-sections)
+        if vigueur_arts > 0:
+            rows.append({
+                "id": sid,
+                "depth": depth,
+                "nb_articles": vigueur_arts,
+                "path": " > ".join(cur_path),
+                "title": title,
+            })
+
+        for sub_id in subs:
+            walk(sub_id, depth + 1, cur_path)
+
+    for root_id in roots:
+        walk(root_id, 1, [])
+
+    INVENTORY_DIR.mkdir(parents=True, exist_ok=True)
+    out_csv = cfg["leaves_csv"]
+    with out_csv.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["id", "depth", "nb_articles", "path", "title"])
+        w.writeheader()
+        w.writerows(rows)
+    return out_csv

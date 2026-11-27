@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code de l'urbanisme
+========================================================================
+Sections totales (tous niveaux) : 2246
+Sections feuilles (= unite de classement) : 1555
+Articles dans les feuilles : 9818
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             1
+  2            69         6           162
+  3           259        90           893
+  4           589       336          3321
+  5           752       596          3961
+  6           458       413          2300
+  7           114       113           535
+  8             1         1             1
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=14  max=164
+
+Temps d'execution : 1.9s

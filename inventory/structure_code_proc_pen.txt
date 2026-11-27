@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code de procédure pénale
+========================================================================
+Sections totales (tous niveaux) : 2149
+Sections feuilles (= unite de classement) : 1441
+Articles dans les feuilles : 15904
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             6
+  2            47         6           199
+  3           295       115          1868
+  4           551       353          4250
+  5           630       410          5098
+  6           474       417          4830
+  7           119       114           968
+  8            19        16            72
+  9            10        10            56
+
+Distribution articles par feuille :
+  min=1  P25=3  median=6  P75=13  P90=23  max=220
+
+Temps d'execution : 1.6s

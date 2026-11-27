@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code minier (nouveau)
+========================================================================
+Sections totales (tous niveaux) : 318
+Sections feuilles (= unite de classement) : 208
+Articles dans les feuilles : 1041
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             1         0             7
+  2             6         0             0
+  3            35         2             2
+  4           124        79           372
+  5            99        74           451
+  6            53        53           282
+
+Distribution articles par feuille :
+  min=1  P25=2  median=3  P75=7  P90=11  max=24
+
+Temps d'execution : 0.2s

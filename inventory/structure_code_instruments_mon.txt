@@ -1,0 +1,18 @@
+========================================================================
+Structure du Code des instruments monétaires et des médailles
+========================================================================
+Sections totales (tous niveaux) : 15
+Sections feuilles (= unite de classement) : 11
+Articles dans les feuilles : 53
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         2             7
+  2             5         3            14
+  3             6         6            32
+
+Distribution articles par feuille :
+  min=2  P25=2  median=3  P75=8  P90=9  max=10
+
+Temps d'execution : 0.0s

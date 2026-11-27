@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code général de la fonction publique
+========================================================================
+Sections totales (tous niveaux) : 1228
+Sections feuilles (= unite de classement) : 846
+Articles dans les feuilles : 3307
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            11         1            12
+  3            57         1            14
+  4           233       113           451
+  5           327       227           879
+  6           323       237           886
+  7           247       239          1022
+  8            28        28            88
+
+Distribution articles par feuille :
+  min=1  P25=2  median=3  P75=5  P90=8  max=23
+
+Temps d'execution : 1.0s

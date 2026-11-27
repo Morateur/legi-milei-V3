@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code forestier (nouveau)
+========================================================================
+Sections totales (tous niveaux) : 584
+Sections feuilles (= unite de classement) : 412
+Articles dans les feuilles : 2001
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2             7         1             6
+  3            42         1            10
+  4           187        96           414
+  5           242       215           946
+  6            81        76           467
+  7            23        23           171
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=6  P90=10  max=28
+
+Temps d'execution : 0.5s

@@ -1,0 +1,20 @@
+========================================================================
+Structure du Code des pensions civiles et militaires de retraite
+========================================================================
+Sections totales (tous niveaux) : 192
+Sections feuilles (= unite de classement) : 118
+Articles dans les feuilles : 707
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         1             9
+  2             9         0             1
+  3            48        15           134
+  4            92        71           392
+  5            39        31           172
+
+Distribution articles par feuille :
+  min=1  P25=2  median=5  P75=7  P90=13  max=29
+
+Temps d'execution : 0.2s

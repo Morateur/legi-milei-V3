@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code des procédures civiles d'exécution
+========================================================================
+Sections totales (tous niveaux) : 339
+Sections feuilles (= unite de classement) : 198
+Articles dans les feuilles : 1001
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            12         0             0
+  3            56         0             0
+  4           132        85           449
+  5            67        51           269
+  6            50        42           199
+  7            20        20           112
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=11  max=23
+
+Temps d'execution : 0.3s

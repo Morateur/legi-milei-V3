@@ -1,0 +1,595 @@
+"""
+Orchestrateur v2 :
+- Mode temps réel (calibration / tests ciblés avec plafond budgétaire strict)
+- Mode Batch API (-50% + Prompt Caching, soumission asynchrone + collecte ultérieure)
+- Mode Escalade Passe 2 (sélectionne les sections stratégiques/ambiguës de la Passe 1
+  et les soumet au modèle frontier dans la limite du budget USD restant)
+"""
+from __future__ import annotations
+import csv
+import json
+from pathlib import Path
+from typing import Callable
+
+from . import codes as _codes
+from . import db
+from .config import (
+    DB_PATH,
+    GRID_VERSION,
+    PROMPT_VERSION,
+    V1_BASELINE_DIR,
+    ModelSpec,
+    resolve_model,
+)
+from .extractor import (
+    build_section_payload,
+    detect_dominant_nature,
+    estimate_tokens,
+    load_section,
+)
+from .prompting import SYSTEM_PROMPT_V2, build_user_prompt, validate_classification
+from .providers import BatchItem, make_provider
+
+# Taille maximale d'un lot envoyé dans un seul appel Batch API
+MAX_BATCH_CHUNK = 5_000
+
+
+def prepare_items_for_slugs(
+    slugs: list[str],
+    *,
+    pass_num: int = 1,
+    skip_already_done: bool = True,
+    limit: int | None = None,
+    extracted_root: Path | None = None,
+    db_path: Path = DB_PATH,
+) -> tuple[list[tuple[BatchItem, int, str]], int]:
+    """
+    Extrait les articles LEGI, persiste les sections en base, détecte les coquilles mortes (0 $),
+    et retourne [(BatchItem, est_input_tokens, prompt_hash), ...], nb_empty_shells.
+    """
+    db.init_db(db_path)
+    done_ids = db.classified_section_ids(pass_num=pass_num, db_path=db_path) if skip_already_done else set()
+    items: list[tuple[BatchItem, int, str]] = []
+    empty_shells = 0
+
+    for slug in slugs:
+        cfg = _codes.CODES[slug]
+        leaves = _codes.load_leaf_rows(slug)
+        for row in leaves:
+            sid = row["id"]
+            if sid in done_ids:
+                continue
+
+            sec = load_section(sid, cfg["legitext_id"], extracted_root=extracted_root)
+            if sec is None or not sec.articles:
+                empty_shells += 1
+                db.upsert_section(
+                    section_id=sid,
+                    code_slug=slug,
+                    code_id=cfg["legitext_id"],
+                    code_titre=cfg["titre"],
+                    title=row["title"],
+                    path=row["path"],
+                    depth=row["depth"],
+                    nb_articles=0,
+                    nature_dominante="ABROGEE_VIDE",
+                    is_empty_shell=True,
+                    payload_text="",
+                    payload_truncated=False,
+                    payload_tokens_est=0,
+                    db_path=db_path,
+                )
+                continue
+
+            payload, truncated = build_section_payload(sec)
+            nature = detect_dominant_nature(sec.articles, row["path"])
+            user_prompt = build_user_prompt(
+                code_titre=cfg["titre"],
+                breadcrumb=row["path"],
+                section_id=sid,
+                nb_articles=len(sec.articles),
+                nature_dominante=nature,
+                payload=payload,
+                truncated=truncated,
+            )
+            est_in_tok = estimate_tokens(user_prompt)
+
+            db.upsert_section(
+                section_id=sid,
+                code_slug=slug,
+                code_id=cfg["legitext_id"],
+                code_titre=cfg["titre"],
+                title=row["title"],
+                path=row["path"],
+                depth=row["depth"],
+                nb_articles=len(sec.articles),
+                nature_dominante=nature,
+                is_empty_shell=False,
+                payload_text=payload,
+                payload_truncated=truncated,
+                payload_tokens_est=est_in_tok,
+                db_path=db_path,
+            )
+
+            p_hash = db.hash_text(SYSTEM_PROMPT_V2 + "\n---\n" + user_prompt)
+            items.append(
+                (
+                    BatchItem(custom_id=sid, system_prompt=SYSTEM_PROMPT_V2, user_prompt=user_prompt),
+                    est_in_tok,
+                    p_hash,
+                )
+            )
+            if limit is not None and len(items) >= limit:
+                return items, empty_shells
+
+    return items, empty_shells
+
+
+def _estimate_item_cost(spec: ModelSpec, est_user_tokens: int, *, is_batch: bool, est_out_tokens: int = 350) -> float:
+    # Inclut l'overhead du schéma JSON compilé dans le préfixe mis en cache (~800 tokens)
+    sys_tok = estimate_tokens(SYSTEM_PROMPT_V2) + 800
+    return spec.compute_cost(
+        tokens_in=est_user_tokens + int(sys_tok * 0.10),
+        tokens_out=est_out_tokens,
+        cache_read_tokens=int(sys_tok * 0.90),
+        cache_write_tokens=0,
+        is_batch=is_batch,
+    )
+
+
+def apply_budget_cap(
+    prepared: list[tuple[BatchItem, int, str]],
+    spec: ModelSpec,
+    max_budget_usd: float | None,
+    *,
+    is_batch: bool,
+) -> tuple[list[tuple[BatchItem, int, str]], float]:
+    """Tronque proprement la liste d'items pour ne jamais dépasser max_budget_usd."""
+    if max_budget_usd is None:
+        total = sum(_estimate_item_cost(spec, tok, is_batch=is_batch) for _, tok, _ in prepared)
+        return prepared, total
+
+    selected: list[tuple[BatchItem, int, str]] = []
+    acc = 0.0
+    for entry in prepared:
+        c = _estimate_item_cost(spec, entry[1], is_batch=is_batch)
+        if acc + c > max_budget_usd and selected:
+            break
+        if acc + c > max_budget_usd and not selected:
+            break
+        selected.append(entry)
+        acc += c
+    return selected, acc
+
+
+def run_realtime(
+    slugs: list[str],
+    *,
+    model_name: str,
+    max_budget_usd: float | None = None,
+    limit: int | None = None,
+    pass_num: int = 1,
+    extracted_root: Path | None = None,
+    db_path: Path = DB_PATH,
+    on_progress: Callable[[int, int, str, bool, float, str], None] | None = None,
+) -> dict:
+    """Exécution synchrone (idéale pour calibration 20-50 sections ou petits codes)."""
+    spec = resolve_model(model_name)
+    provider = make_provider(spec)
+    prepared, empties = prepare_items_for_slugs(
+        slugs,
+        pass_num=pass_num,
+        skip_already_done=True,
+        limit=limit,
+        extracted_root=extracted_root,
+        db_path=db_path,
+    )
+    if not prepared:
+        return {"run_id": None, "processed": 0, "ok": 0, "spent_usd": 0.0, "empty_shells": empties}
+
+    run_id = db.create_run(
+        label=f"rt_p{pass_num}_{spec.alias}_{len(slugs)}codes",
+        provider=spec.provider,
+        model_alias=spec.alias,
+        model_id=spec.model_id,
+        mode="realtime",
+        pass_num=pass_num,
+        grid_version=GRID_VERSION,
+        prompt_version=PROMPT_VERSION,
+        budget_cap_usd=max_budget_usd,
+        notes=f"slugs={','.join(slugs[:10])}",
+        db_path=db_path,
+    )
+
+    spent = 0.0
+    ok_count = 0
+    processed = 0
+    stopped_budget = False
+
+    for idx, (item, est_tok, p_hash) in enumerate(prepared, 1):
+        if max_budget_usd is not None:
+            next_est = _estimate_item_cost(spec, est_tok, is_batch=False)
+            if spent + next_est > max_budget_usd:
+                stopped_budget = True
+                break
+
+        resp = provider.call_realtime(item)
+        valid, norm, verr = validate_classification(resp.parsed) if resp.ok else (False, None, resp.error)
+        spent += resp.cost_usd
+        processed += 1
+        if valid:
+            ok_count += 1
+
+        db.insert_classification(
+            run_id=run_id,
+            section_id=item.custom_id,
+            pass_num=pass_num,
+            provider=spec.provider,
+            model_used=resp.model_used,
+            normalized=norm,
+            raw_response=resp.raw_content,
+            tokens_in=resp.tokens_in,
+            tokens_out=resp.tokens_out,
+            cache_read_tokens=resp.cache_read_tokens,
+            cache_write_tokens=resp.cache_write_tokens,
+            cost_usd=resp.cost_usd,
+            latency_s=resp.latency_s,
+            error=None if valid else (verr or resp.error),
+            prompt_hash=p_hash,
+            db_path=db_path,
+        )
+        if on_progress:
+            summary_msg = f"{norm['categorie']} ({norm['confiance']}%, {norm['vehicule_juridique']})" if norm else f"ERR: {verr}"
+            on_progress(idx, len(prepared), item.custom_id, valid, spent, summary_msg)
+
+    db.end_run(run_id, db_path=db_path)
+    return {
+        "run_id": run_id,
+        "processed": processed,
+        "ok": ok_count,
+        "spent_usd": spent,
+        "empty_shells": empties,
+        "stopped_by_budget": stopped_budget,
+    }
+
+
+def submit_batch_for_slugs(
+    slugs: list[str],
+    *,
+    model_name: str,
+    max_budget_usd: float | None = None,
+    limit: int | None = None,
+    pass_num: int = 1,
+    dry_run: bool = False,
+    extracted_root: Path | None = None,
+    db_path: Path = DB_PATH,
+) -> dict:
+    """Prépare et soumet un ou plusieurs lots Batch API (-50% + Cache) sous plafond budgétaire."""
+    spec = resolve_model(model_name)
+    prepared, empties = prepare_items_for_slugs(
+        slugs,
+        pass_num=pass_num,
+        skip_already_done=True,
+        limit=limit,
+        extracted_root=extracted_root,
+        db_path=db_path,
+    )
+    selected, est_cost = apply_budget_cap(prepared, spec, max_budget_usd, is_batch=True)
+
+    if dry_run or not selected:
+        return {
+            "dry_run": dry_run,
+            "model": spec.display_name,
+            "candidate_sections": len(prepared),
+            "selected_sections": len(selected),
+            "skipped_by_budget": len(prepared) - len(selected),
+            "empty_shells": empties,
+            "estimated_cost_usd": est_cost,
+            "batches": [],
+        }
+
+    provider = make_provider(spec)
+    run_id = db.create_run(
+        label=f"batch_p{pass_num}_{spec.alias}_{len(slugs)}codes",
+        provider=spec.provider,
+        model_alias=spec.alias,
+        model_id=spec.model_id,
+        mode="batch",
+        pass_num=pass_num,
+        grid_version=GRID_VERSION,
+        prompt_version=PROMPT_VERSION,
+        budget_cap_usd=max_budget_usd,
+        notes=f"slugs={','.join(slugs[:10])} (selected={len(selected)}/{len(prepared)})",
+        db_path=db_path,
+    )
+
+    submitted_batches = []
+    for chunk_idx in range(0, len(selected), MAX_BATCH_CHUNK):
+        chunk = selected[chunk_idx : chunk_idx + MAX_BATCH_CHUNK]
+        batch_items = [c[0] for c in chunk]
+        chunk_est = sum(_estimate_item_cost(spec, c[1], is_batch=True) for c in chunk)
+        display = f"legi_milei_v2_run{run_id}_part{chunk_idx // MAX_BATCH_CHUNK + 1}"
+        info = provider.submit_batch(batch_items, display_name=display)
+        db.register_batch(
+            run_id=run_id,
+            external_batch_id=info.external_batch_id,
+            provider=spec.provider,
+            model_id=spec.model_id,
+            display_name=display,
+            status=info.status,
+            section_ids=[it.custom_id for it in batch_items],
+            estimated_cost_usd=chunk_est,
+            db_path=db_path,
+        )
+        submitted_batches.append({
+            "external_batch_id": info.external_batch_id,
+            "items": len(batch_items),
+            "estimated_cost_usd": chunk_est,
+            "status": info.status,
+        })
+
+    return {
+        "dry_run": False,
+        "run_id": run_id,
+        "model": spec.display_name,
+        "candidate_sections": len(prepared),
+        "selected_sections": len(selected),
+        "skipped_by_budget": len(prepared) - len(selected),
+        "empty_shells": empties,
+        "estimated_cost_usd": est_cost,
+        "batches": submitted_batches,
+    }
+
+
+def collect_batches(
+    *,
+    external_batch_id: str | None = None,
+    db_path: Path = DB_PATH,
+) -> list[dict]:
+    """Interroge les batches en attente et ingère dans SQLite ceux qui sont terminés."""
+    batches = db.list_batches(only_pending=(external_batch_id is None), db_path=db_path)
+    if external_batch_id:
+        batches = [b for b in batches if b["external_batch_id"] == external_batch_id]
+
+    reports = []
+    for b in batches:
+        spec = resolve_model(b["model_id"])
+        provider = make_provider(spec)
+        info = provider.get_batch_status(b["external_batch_id"])
+        if info.status != "ended":
+            db.update_batch_status(b["external_batch_id"], status=info.status, db_path=db_path)
+            reports.append({
+                "external_batch_id": b["external_batch_id"],
+                "status": info.status,
+                "succeeded": info.succeeded,
+                "total": info.total,
+                "ingested": 0,
+                "cost_usd": 0.0,
+            })
+            continue
+
+        # Récupère le pass_num du run parent
+        with db.connect(db_path) as c:
+            run_row = c.execute("SELECT pass_num FROM runs WHERE run_id=?", (b["run_id"],)).fetchone()
+            pass_num = int(run_row["pass_num"]) if run_row else 1
+
+        results = provider.collect_batch_results(b["external_batch_id"])
+        ingested_ok = 0
+        total_cost = 0.0
+        for resp in results:
+            valid, norm, verr = validate_classification(resp.parsed) if resp.ok else (False, None, resp.error)
+            total_cost += resp.cost_usd
+            if valid:
+                ingested_ok += 1
+            db.insert_classification(
+                run_id=b["run_id"],
+                section_id=resp.custom_id,
+                pass_num=pass_num,
+                provider=spec.provider,
+                model_used=resp.model_used,
+                normalized=norm,
+                raw_response=resp.raw_content,
+                tokens_in=resp.tokens_in,
+                tokens_out=resp.tokens_out,
+                cache_read_tokens=resp.cache_read_tokens,
+                cache_write_tokens=resp.cache_write_tokens,
+                cost_usd=resp.cost_usd,
+                latency_s=0.0,
+                error=None if valid else (verr or resp.error),
+                prompt_hash=f"batch:{b['external_batch_id']}",
+                db_path=db_path,
+            )
+
+        db.update_batch_status(
+            b["external_batch_id"],
+            status="collected",
+            actual_cost_usd=total_cost,
+            collected=True,
+            db_path=db_path,
+        )
+        db.end_run(b["run_id"], db_path=db_path)
+        reports.append({
+            "external_batch_id": b["external_batch_id"],
+            "status": "collected",
+            "succeeded": ingested_ok,
+            "total": len(results),
+            "ingested": ingested_ok,
+            "cost_usd": total_cost,
+        })
+    return reports
+
+
+def _load_v1_categories_map() -> dict[str, str]:
+    p = V1_BASELINE_DIR / "classifications.csv"
+    if not p.exists():
+        return {}
+    out: dict[str, str] = {}
+    with p.open(encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            out[r["section_id"]] = r["categorie"]
+    return out
+
+
+def select_pass2_candidates(
+    *,
+    confidence_threshold: int = 78,
+    priority_slugs: set[str] | None = None,
+    include_v1_disagreements: bool = True,
+    db_path: Path = DB_PATH,
+) -> list[dict]:
+    """
+    Sélectionne et classe par priorité les sections de Passe 1 à escalader vers Passe 2
+    (modèle frontier : Sonnet / Opus / Gemini Pro) :
+      1. Sections classées INDISPENSABLE en Passe 1 (vérification des ancres du droit)
+      2. Confiance Passe 1 < confidence_threshold (cas frontières / ambigus)
+      3. Drapeaux sensibles (CONST, REGALIEN, SURTRANSPOSITION_UE)
+      4. Désaccord de catégorie entre Passe 1 et la v1 Mistral Small 4
+      5. Sections appartenant aux codes prioritaires demandés
+    """
+    db.init_db(db_path)
+    already_p2 = db.classified_section_ids(pass_num=2, db_path=db_path)
+    v1_map = _load_v1_categories_map() if include_v1_disagreements else {}
+
+    with db.connect(db_path) as c:
+        rows = c.execute(
+            """
+            SELECT c.section_id, c.categorie, c.confiance, c.drapeaux_json,
+                   s.code_slug, s.code_titre, s.title, s.path, s.nb_articles,
+                   s.nature_dominante, s.payload_text, s.payload_truncated, s.payload_tokens_est
+            FROM classifications c
+            JOIN sections s ON s.section_id = c.section_id
+            WHERE c.pass_num = 1 AND c.json_ok = 1
+            """
+        ).fetchall()
+
+    scored: list[tuple[int, dict]] = []
+    seen: set[str] = set()
+    for r in rows:
+        sid = r["section_id"]
+        if sid in already_p2 or sid in seen:
+            continue
+        seen.add(sid)
+
+        flags = set(json.loads(r["drapeaux_json"] or "[]"))
+        score = 0
+        reasons: list[str] = []
+
+        if r["categorie"] == "INDISPENSABLE":
+            score += 40
+            reasons.append("ancre_INDISPENSABLE")
+        if (r["confiance"] or 0) < confidence_threshold:
+            score += 35 + max(0, confidence_threshold - (r["confiance"] or 0)) // 2
+            reasons.append(f"conf_basse({r['confiance']})")
+        if flags & {"CONST", "REGALIEN", "SURTRANSPOSITION_UE"}:
+            score += 20
+            reasons.append("drapeau_sensible")
+        if include_v1_disagreements and sid in v1_map and v1_map[sid] != r["categorie"]:
+            score += 25
+            reasons.append(f"desaccord_v1({v1_map[sid]}->{r['categorie']})")
+        if priority_slugs and r["code_slug"] in priority_slugs:
+            score += 15
+            reasons.append("code_prioritaire")
+
+        if score > 0:
+            item = dict(r)
+            item["escalation_score"] = score
+            item["escalation_reasons"] = reasons
+            scored.append((score, item))
+
+    scored.sort(key=lambda x: (-x[0], -x[1]["nb_articles"]))
+    return [x[1] for x in scored]
+
+
+def submit_pass2_escalation(
+    *,
+    model_name: str = "claude-sonnet",
+    max_budget_usd: float = 24.0,
+    confidence_threshold: int = 78,
+    priority_slugs: list[str] | None = None,
+    dry_run: bool = False,
+    db_path: Path = DB_PATH,
+) -> dict:
+    """Soumet un Batch API Passe 2 sur les candidats les plus prioritaires dans le budget donné."""
+    spec = resolve_model(model_name)
+    candidates = select_pass2_candidates(
+        confidence_threshold=confidence_threshold,
+        priority_slugs=set(priority_slugs) if priority_slugs else None,
+        db_path=db_path,
+    )
+    prepared: list[tuple[BatchItem, int, str]] = []
+    for row in candidates:
+        user_prompt = build_user_prompt(
+            code_titre=row["code_titre"],
+            breadcrumb=row["path"],
+            section_id=row["section_id"],
+            nb_articles=row["nb_articles"],
+            nature_dominante=row["nature_dominante"],
+            payload=row["payload_text"],
+            truncated=bool(row["payload_truncated"]),
+        )
+        tok = row["payload_tokens_est"] or estimate_tokens(user_prompt)
+        p_hash = db.hash_text(SYSTEM_PROMPT_V2 + "\n---\n" + user_prompt)
+        prepared.append(
+            (BatchItem(custom_id=row["section_id"], system_prompt=SYSTEM_PROMPT_V2, user_prompt=user_prompt), tok, p_hash)
+        )
+
+    selected, est_cost = apply_budget_cap(prepared, spec, max_budget_usd, is_batch=True)
+    if dry_run or not selected:
+        return {
+            "dry_run": dry_run,
+            "model": spec.display_name,
+            "total_candidates": len(candidates),
+            "selected_sections": len(selected),
+            "estimated_cost_usd": est_cost,
+            "batches": [],
+        }
+
+    provider = make_provider(spec)
+    run_id = db.create_run(
+        label=f"batch_p2_escalate_{spec.alias}",
+        provider=spec.provider,
+        model_alias=spec.alias,
+        model_id=spec.model_id,
+        mode="batch",
+        pass_num=2,
+        grid_version=GRID_VERSION,
+        prompt_version=PROMPT_VERSION,
+        budget_cap_usd=max_budget_usd,
+        notes=f"Escalade Passe 2 : {len(selected)}/{len(candidates)} candidats",
+        db_path=db_path,
+    )
+
+    submitted = []
+    for chunk_idx in range(0, len(selected), MAX_BATCH_CHUNK):
+        chunk = selected[chunk_idx : chunk_idx + MAX_BATCH_CHUNK]
+        batch_items = [c[0] for c in chunk]
+        chunk_est = sum(_estimate_item_cost(spec, c[1], is_batch=True) for c in chunk)
+        display = f"legi_milei_v2_pass2_run{run_id}_part{chunk_idx // MAX_BATCH_CHUNK + 1}"
+        info = provider.submit_batch(batch_items, display_name=display)
+        db.register_batch(
+            run_id=run_id,
+            external_batch_id=info.external_batch_id,
+            provider=spec.provider,
+            model_id=spec.model_id,
+            display_name=display,
+            status=info.status,
+            section_ids=[it.custom_id for it in batch_items],
+            estimated_cost_usd=chunk_est,
+            db_path=db_path,
+        )
+        submitted.append({
+            "external_batch_id": info.external_batch_id,
+            "items": len(batch_items),
+            "estimated_cost_usd": chunk_est,
+            "status": info.status,
+        })
+
+    return {
+        "dry_run": False,
+        "run_id": run_id,
+        "model": spec.display_name,
+        "total_candidates": len(candidates),
+        "selected_sections": len(selected),
+        "estimated_cost_usd": est_cost,
+        "batches": submitted,
+    }

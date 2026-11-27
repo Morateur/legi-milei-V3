@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code de l'entrée et du séjour des étrangers et du droit d'asile
+========================================================================
+Sections totales (tous niveaux) : 1814
+Sections feuilles (= unite de classement) : 1259
+Articles dans les feuilles : 6826
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             5         0             0
+  2            48        14            73
+  3           181        16           146
+  4           544       338          2259
+  5           572       451          2553
+  6           394       370          1790
+  7            70        70           300
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=12  max=38
+
+Temps d'execution : 1.6s

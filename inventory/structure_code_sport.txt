@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code du sport
+========================================================================
+Sections totales (tous niveaux) : 883
+Sections feuilles (= unite de classement) : 603
+Articles dans les feuilles : 6004
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             0
+  2            14         0             0
+  3            47         6           266
+  4           121        50           453
+  5           215       136          1672
+  6           248       199          2140
+  7           169       147          1552
+  8            65        65           437
+
+Distribution articles par feuille :
+  min=1  P25=3  median=6  P75=12  P90=23  max=144
+
+Temps d'execution : 0.9s

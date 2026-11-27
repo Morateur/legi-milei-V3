@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code de la mutualité
+========================================================================
+Sections totales (tous niveaux) : 370
+Sections feuilles (= unite de classement) : 239
+Articles dans les feuilles : 2821
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             6         0             0
+  2            44        13           104
+  3            74        17           207
+  4           134       103          1168
+  5            98        93          1398
+  6            10         9            88
+  7             4         4            53
+
+Distribution articles par feuille :
+  min=1  P25=3  median=6  P75=13  P90=32  max=99
+
+Temps d'execution : 0.3s

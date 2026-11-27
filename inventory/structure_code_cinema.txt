@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code du cinéma et de l'image animée
+========================================================================
+Sections totales (tous niveaux) : 1730
+Sections feuilles (= unite de classement) : 1076
+Articles dans les feuilles : 5328
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             3         0             0
+  2            29         0             0
+  3           100        15           258
+  4           242       108           585
+  5           312       142           762
+  6           531       338          1455
+  7           415       375          2112
+  8            98        98           485
+
+Distribution articles par feuille :
+  min=1  P25=2  median=3  P75=6  P90=10  max=70
+
+Temps d'execution : 1.8s

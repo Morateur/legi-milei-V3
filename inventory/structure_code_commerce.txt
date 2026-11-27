@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code de commerce
+========================================================================
+Sections totales (tous niveaux) : 2562
+Sections feuilles (= unite de classement) : 1646
+Articles dans les feuilles : 18883
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0           193
+  2            28         0             8
+  3           209        73          1163
+  4           562       275          3884
+  5           759       491          6966
+  6           610       477          5859
+  7           268       225          2422
+  8            87        72           704
+  9            35        33           249
+
+Distribution articles par feuille :
+  min=1  P25=3  median=7  P75=14  P90=26  max=179
+
+Temps d'execution : 2.0s

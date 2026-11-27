@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code de la route
+========================================================================
+Sections totales (tous niveaux) : 352
+Sections feuilles (= unite de classement) : 244
+Articles dans les feuilles : 3141
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             3         0             0
+  2            11         0             0
+  3            43        10           209
+  4           160       108          1502
+  5           116       109          1434
+  6            19        17           169
+
+Distribution articles par feuille :
+  min=1  P25=3  median=7  P75=19  P90=28  max=103
+
+Temps d'execution : 0.3s

@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code de l'organisation judiciaire
+========================================================================
+Sections totales (tous niveaux) : 1171
+Sections feuilles (= unite de classement) : 801
+Articles dans les feuilles : 4581
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             5         0            40
+  2            56        20           320
+  3           165        47           134
+  4           329       217          1361
+  5           367       283          1409
+  6           203       188          1250
+  7            46        46           305
+
+Distribution articles par feuille :
+  min=1  P25=1  median=3  P75=7  P90=12  max=209
+
+Temps d'execution : 1.0s

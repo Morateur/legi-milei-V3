@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code de la propriété intellectuelle
+========================================================================
+Sections totales (tous niveaux) : 592
+Sections feuilles (= unite de classement) : 387
+Articles dans les feuilles : 4279
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            15         0             0
+  3            42         2             9
+  4           130        50           721
+  5           217       165          2132
+  6           143       129          1467
+  7            36        34           355
+  8             7         7            32
+
+Distribution articles par feuille :
+  min=1  P25=3  median=8  P75=13  P90=24  max=94
+
+Temps d'execution : 0.5s

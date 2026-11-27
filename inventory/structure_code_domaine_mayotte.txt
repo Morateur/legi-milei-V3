@@ -1,0 +1,21 @@
+========================================================================
+Structure du Code du domaine de l'Etat et des collectivités publiques applicable à la collectivité territoriale de Mayotte
+========================================================================
+Sections totales (tous niveaux) : 47
+Sections feuilles (= unite de classement) : 31
+Articles dans les feuilles : 80
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             1         0             0
+  2             4         0             0
+  3            10         5             8
+  4            14         9            14
+  5            15        14            42
+  6             3         3            16
+
+Distribution articles par feuille :
+  min=1  P25=1  median=2  P75=4  P90=5  max=7
+
+Temps d'execution : 0.0s

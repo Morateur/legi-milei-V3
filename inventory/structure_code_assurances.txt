@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code des assurances
+========================================================================
+Sections totales (tous niveaux) : 1672
+Sections feuilles (= unite de classement) : 1069
+Articles dans les feuilles : 9239
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             3         0             0
+  2            21         0            29
+  3           152        27           224
+  4           429       187          2061
+  5           739       563          5450
+  6           319       285          2175
+  7             9         7            60
+
+Distribution articles par feuille :
+  min=1  P25=2  median=5  P75=10  P90=21  max=133
+
+Temps d'execution : 1.3s

@@ -1,0 +1,23 @@
+========================================================================
+Structure du Code de la consommation
+========================================================================
+Sections totales (tous niveaux) : 1660
+Sections feuilles (= unite de classement) : 1186
+Articles dans les feuilles : 6832
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             4         0             7
+  2            27         1            25
+  3           124         6            35
+  4           417       240          1881
+  5           649       528          3481
+  6           374       349          1599
+  7            60        57           218
+  8             5         5            66
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=13  max=82
+
+Temps d'execution : 2.1s

@@ -1,0 +1,22 @@
+========================================================================
+Structure du Code des communes de la Nouvelle-Calédonie
+========================================================================
+Sections totales (tous niveaux) : 284
+Sections feuilles (= unite de classement) : 193
+Articles dans les feuilles : 1155
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2             8         0             0
+  3            31         2            27
+  4            82        47           267
+  5           106        93           654
+  6            39        35           151
+  7            16        16            76
+
+Distribution articles par feuille :
+  min=1  P25=2  median=4  P75=7  P90=14  max=37
+
+Temps d'execution : 0.3s

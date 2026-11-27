@@ -1,0 +1,24 @@
+========================================================================
+Structure du Code monétaire et financier
+========================================================================
+Sections totales (tous niveaux) : 4726
+Sections feuilles (= unite de classement) : 3200
+Articles dans les feuilles : 21168
+Sections manquantes (XML introuvable) : 0
+
+Repartition par profondeur :
+  Niv    Sections  Feuilles   Art.directs
+  1             2         0             0
+  2            16         0            16
+  3           147        10           295
+  4           550       171          2029
+  5          1473       865          6986
+  6          1762      1482         10092
+  7           570       487          2666
+  8           154       134          1032
+  9            52        51           530
+
+Distribution articles par feuille :
+  min=1  P25=1  median=3  P75=8  P90=15  max=99
+
+Temps d'execution : 3.3s
