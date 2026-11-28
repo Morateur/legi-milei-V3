@@ -3,6 +3,7 @@ extracted/
 data/v1_baseline/classifications.csv
 db/*.sqlite
 db/*.sqlite-*
+db/*.json
 batches/*.jsonl
 batches/*.json
 reports/*.pdf

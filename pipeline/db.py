@@ -127,10 +127,13 @@ def connect(db_path: Path = DB_PATH):
 def init_db(db_path: Path = DB_PATH) -> None:
     with connect(db_path) as c:
         c.executescript(SCHEMA)
-        # Migration douce v3.1 : colonne base_legislative_json sur sections
+        # Migration douce v3.1 / v3.2 : base_legislative_json + centralité LEGI
         cols = {r["name"] for r in c.execute("PRAGMA table_info(sections)").fetchall()}
         if "base_legislative_json" not in cols:
             c.execute("ALTER TABLE sections ADD COLUMN base_legislative_json TEXT DEFAULT '[]'")
+        for col in ("citations_externes_total", "citations_externes_max", "citations_internes_total"):
+            if col not in cols:
+                c.execute(f"ALTER TABLE sections ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
 
 
 def create_run(
@@ -396,6 +399,9 @@ def effective_classifications(code_slug: str | None = None, db_path: Path = DB_P
             SELECT c.*, s.code_slug, s.code_titre, s.title, s.path, s.depth,
                    s.nb_articles, s.nature_dominante, s.payload_truncated,
                    COALESCE(s.base_legislative_json, '[]') AS base_legislative_json,
+                   COALESCE(s.citations_externes_total, 0) AS citations_externes_total,
+                   COALESCE(s.citations_externes_max, 0) AS citations_externes_max,
+                   COALESCE(s.citations_internes_total, 0) AS citations_internes_total,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.section_id
                        ORDER BY c.pass_num DESC, c.run_id DESC, c.cls_id DESC
@@ -412,6 +418,9 @@ def effective_classifications(code_slug: str | None = None, db_path: Path = DB_P
             SELECT c.*, s.code_slug, s.code_titre, s.title, s.path, s.depth,
                    s.nb_articles, s.nature_dominante, s.payload_truncated,
                    COALESCE(s.base_legislative_json, '[]') AS base_legislative_json,
+                   COALESCE(s.citations_externes_total, 0) AS citations_externes_total,
+                   COALESCE(s.citations_externes_max, 0) AS citations_externes_max,
+                   COALESCE(s.citations_internes_total, 0) AS citations_internes_total,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.section_id
                        ORDER BY c.pass_num DESC, c.run_id DESC, c.cls_id DESC

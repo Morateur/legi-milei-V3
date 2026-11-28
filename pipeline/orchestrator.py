@@ -6,9 +6,11 @@ Orchestrateur v2 :
   et les soumet au modèle frontier dans la limite du budget USD restant)
 """
 from __future__ import annotations
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import json
 from pathlib import Path
+import threading
 from typing import Callable
 
 from . import codes as _codes
@@ -137,7 +139,10 @@ def prepare_items_for_slugs(
     return items, empty_shells
 
 
-def _estimate_item_cost(spec: ModelSpec, est_user_tokens: int, *, is_batch: bool, est_out_tokens: int = 350) -> float:
+def _estimate_item_cost(spec: ModelSpec, est_user_tokens: int, *, is_batch: bool, est_out_tokens: int | None = None) -> float:
+    if est_out_tokens is None:
+        # Mistral Large 4 est un modèle de raisonnement (~2800-3000 tokens thinking + JSON en effort=low)
+        est_out_tokens = 2900 if "large-4" in spec.model_id else 380
     # Inclut l'overhead du schéma JSON compilé dans le préfixe mis en cache (~800 tokens)
     sys_tok = estimate_tokens(SYSTEM_PROMPT_V2) + 800
     return spec.compute_cost(
@@ -181,11 +186,12 @@ def run_realtime(
     max_budget_usd: float | None = None,
     limit: int | None = None,
     pass_num: int = 1,
+    workers: int = 1,
     extracted_root: Path | None = None,
     db_path: Path = DB_PATH,
     on_progress: Callable[[int, int, str, bool, float, str], None] | None = None,
 ) -> dict:
-    """Exécution synchrone (idéale pour calibration 20-50 sections ou petits codes)."""
+    """Exécution synchrone ou parallèle (--workers N) avec plafond budgétaire strict et reprise SQLite."""
     spec = resolve_model(model_name)
     provider = make_provider(spec)
     prepared, empties = prepare_items_for_slugs(
@@ -209,7 +215,7 @@ def run_realtime(
         grid_version=GRID_VERSION,
         prompt_version=PROMPT_VERSION,
         budget_cap_usd=max_budget_usd,
-        notes=f"slugs={','.join(slugs[:10])}",
+        notes=f"slugs={','.join(slugs[:10])} (workers={workers})",
         db_path=db_path,
     )
 
@@ -217,42 +223,70 @@ def run_realtime(
     ok_count = 0
     processed = 0
     stopped_budget = False
+    lock = threading.Lock()
+    stop_event = threading.Event()
 
-    for idx, (item, est_tok, p_hash) in enumerate(prepared, 1):
-        if max_budget_usd is not None:
-            next_est = _estimate_item_cost(spec, est_tok, is_batch=False)
-            if spent + next_est > max_budget_usd:
-                stopped_budget = True
-                break
-
-        resp = provider.call_realtime(item)
+    def _record(item: BatchItem, p_hash: str, resp) -> None:
+        nonlocal spent, ok_count, processed, stopped_budget
         valid, norm, verr = validate_classification(resp.parsed) if resp.ok else (False, None, resp.error)
-        spent += resp.cost_usd
-        processed += 1
-        if valid:
-            ok_count += 1
-
-        db.insert_classification(
-            run_id=run_id,
-            section_id=item.custom_id,
-            pass_num=pass_num,
-            provider=spec.provider,
-            model_used=resp.model_used,
-            normalized=norm,
-            raw_response=resp.raw_content,
-            tokens_in=resp.tokens_in,
-            tokens_out=resp.tokens_out,
-            cache_read_tokens=resp.cache_read_tokens,
-            cache_write_tokens=resp.cache_write_tokens,
-            cost_usd=resp.cost_usd,
-            latency_s=resp.latency_s,
-            error=None if valid else (verr or resp.error),
-            prompt_hash=p_hash,
-            db_path=db_path,
-        )
+        with lock:
+            spent += resp.cost_usd
+            processed += 1
+            if valid:
+                ok_count += 1
+            if max_budget_usd is not None and spent >= max_budget_usd:
+                stopped_budget = True
+                stop_event.set()
+            db.insert_classification(
+                run_id=run_id,
+                section_id=item.custom_id,
+                pass_num=pass_num,
+                provider=spec.provider,
+                model_used=resp.model_used,
+                normalized=norm,
+                raw_response=resp.raw_content,
+                tokens_in=resp.tokens_in,
+                tokens_out=resp.tokens_out,
+                cache_read_tokens=resp.cache_read_tokens,
+                cache_write_tokens=resp.cache_write_tokens,
+                cost_usd=resp.cost_usd,
+                latency_s=resp.latency_s,
+                error=None if valid else (verr or resp.error),
+                prompt_hash=p_hash,
+                db_path=db_path,
+            )
+            cur_idx = processed
+            cur_spent = spent
         if on_progress:
             summary_msg = f"{norm['categorie']} ({norm['confiance']}%, {norm['vehicule_juridique']})" if norm else f"ERR: {verr}"
-            on_progress(idx, len(prepared), item.custom_id, valid, spent, summary_msg)
+            on_progress(cur_idx, len(prepared), item.custom_id, valid, cur_spent, summary_msg)
+
+    if workers <= 1:
+        for item, est_tok, p_hash in prepared:
+            if max_budget_usd is not None:
+                next_est = _estimate_item_cost(spec, est_tok, is_batch=False)
+                if spent + next_est > max_budget_usd:
+                    stopped_budget = True
+                    break
+            resp = provider.call_realtime(item)
+            _record(item, p_hash, resp)
+            if stop_event.is_set():
+                break
+    else:
+        def _worker(entry):
+            item, _est_tok, p_hash = entry
+            if stop_event.is_set():
+                return
+            resp = provider.call_realtime(item)
+            # Arrêt propre en cas de 402 (crédit épuisé) pour éviter des appels inutiles
+            if not resp.ok and resp.error and "HTTP 402" in resp.error:
+                stop_event.set()
+            _record(item, p_hash, resp)
+
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futures = [ex.submit(_worker, e) for e in prepared]
+            for fut in as_completed(futures):
+                fut.result()
 
     db.end_run(run_id, db_path=db_path)
     return {

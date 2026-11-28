@@ -42,6 +42,9 @@ def export_csv(out_path: Path | None = None, *, code_slug: str | None = None, db
         "drapeaux_json",
         "articles_cles_json",
         "base_legislative_json",
+        "citations_externes_total",
+        "citations_externes_max",
+        "citations_internes_total",
         "alternative",
         "justification",
         "tokens_in",
@@ -91,6 +94,9 @@ def build_html_dashboard(
             "flags": json.loads(r["drapeaux_json"] or "[]"),
             "keys": json.loads(r["articles_cles_json"] or "[]"),
             "base_l": json.loads(r.get("base_legislative_json") or "[]"),
+            "cit_ext": int(r.get("citations_externes_total") or 0),
+            "cit_ext_max": int(r.get("citations_externes_max") or 0),
+            "cit_int": int(r.get("citations_internes_total") or 0),
             "alt": r["alternative"],
             "just": r["justification"],
         })
@@ -176,6 +182,10 @@ def build_html_dashboard(
       <option value="2">Passe 2 (frontier uniquement)</option>
       <option value="1">Passe 1 uniquement</option>
     </select>
+    <select id="fSort">
+      <option value="conf">Tri : Confiance décroissante</option>
+      <option value="cit_ext">Tri : Risque de cascade (citations externes)</option>
+    </select>
   </div>
   <div id="count" class="meta"></div>
   <div id="list"></div>
@@ -243,6 +253,7 @@ function render() {{
         · <b>Alternative :</b> ${{esc(r.alt)}}
         ${{r.keys.length ? ' · <b>Articles clés :</b> ' + r.keys.map(esc).join(', ') : ''}}
         ${{r.base_l.length ? ' · <b>Base législative L. liée :</b> ' + r.base_l.slice(0, 6).map(esc).join(', ') : ''}}
+        ${{r.cit_ext > 0 ? ' · <b style="color:#b45309">Citations externes LEGI :</b> ' + r.cit_ext + ' (max ' + r.cit_ext_max + '/art., internes ' + r.cit_int + ')' : ''}}
       </div>
       <div style="margin-top:6px">${{r.flags.map(f => `<span class="tag">${{esc(f)}}</span>`).join('')}}</div>
     </div>
@@ -256,6 +267,7 @@ function applyFilters() {{
   const veh = document.getElementById('fVeh').value;
   const act = document.getElementById('fAct').value;
   const pas = document.getElementById('fPass').value;
+  const srt = document.getElementById('fSort').value;
   filtered = DATA.filter(r =>
     (!c || r.code === c) &&
     (!cat || r.cat === cat) &&
@@ -263,13 +275,13 @@ function applyFilters() {{
     (!act || r.act === act) &&
     (!pas || String(r.pass) === pas) &&
     (!q || (r.title + ' ' + r.path + ' ' + r.just + ' ' + r.code + ' ' + r.keys.join(' ')).toLowerCase().includes(q))
-  ).sort((a, b) => (b.conf || 0) - (a.conf || 0));
+  ).sort((a, b) => srt === 'cit_ext' ? ((b.cit_ext || 0) - (a.cit_ext || 0)) : ((b.conf || 0) - (a.conf || 0)));
   page = 1;
   renderKpis(filtered);
   render();
 }}
 
-['q','fCode','fCat','fVeh','fAct','fPass'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+['q','fCode','fCat','fVeh','fAct','fPass','fSort'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
 document.getElementById('prev').onclick = () => {{ if (page > 1) {{ page--; render(); }} }};
 document.getElementById('next').onclick = () => {{ page++; render(); }};
 applyFilters();

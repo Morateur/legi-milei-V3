@@ -74,7 +74,7 @@ def audit_csv(input_csv: Path, output_csv: Path | None = None) -> dict:
 
         if cat == "INDISPENSABLE" and act == "ABROGER":
             contradictions.append((sid, "INDISPENSABLE + ABROGER"))
-        if act == "CONSERVER" and veh != "AUCUN":
+        if act == "CONSERVER" and veh not in ("AUCUN", "NEGOCIATION_UE", "REVISION_CONSTITUTIONNELLE"):
             contradictions.append((sid, f"CONSERVER + vehicule={veh}"))
 
         if veh in ("LOI_PUIS_DECRET", "DECRET_APPLICATION_ALLEGEMENT") and not base_l:

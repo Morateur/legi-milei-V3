@@ -1,28 +1,28 @@
 {
-  "updated_at": "2026-11-28 14:41:06",
-  "codes_count": 1,
-  "sections_count": 1270,
-  "articles_count": 7231,
-  "total_spent_usd": 10.2276,
+  "updated_at": "2026-11-28 17:59:33",
+  "codes_count": 2,
+  "sections_count": 1997,
+  "articles_count": 9197,
+  "total_spent_usd": 16.5543,
   "categories": {
-    "FACULTATIF": 1004,
-    "A_SUPPRIMER": 148,
-    "INDISPENSABLE": 118
+    "FACULTATIF": 1317,
+    "A_SUPPRIMER": 460,
+    "INDISPENSABLE": 220
   },
   "vehicles": {
     "DECRET_APPLICATION_ALLEGEMENT": 606,
     "LOI_PUIS_DECRET": 176,
-    "NEGOCIATION_UE": 21,
+    "NEGOCIATION_UE": 22,
     "DECRET_AUTONOME": 7,
-    "AUCUN": 101,
-    "LOI_ORDINAIRE": 359
+    "AUCUN": 202,
+    "LOI_ORDINAIRE": 984
   },
   "actions": {
-    "SIMPLIFIER_REDACTION": 885,
-    "ABROGER": 149,
-    "CONSERVER": 101,
-    "FUSIONNER_DROIT_COMMUN": 109,
-    "DECLASSER_REGLEMENTAIRE": 26
+    "SIMPLIFIER_REDACTION": 1073,
+    "ABROGER": 469,
+    "CONSERVER": 202,
+    "FUSIONNER_DROIT_COMMUN": 214,
+    "DECLASSER_REGLEMENTAIRE": 39
   },
   "audit_coherence": {
     "ok": true,
@@ -32,11 +32,11 @@
     "missing_base_l": 0
   },
   "v1_comparison": {
-    "matched_sections": 1193,
-    "agreement_pct": 45.18,
-    "v1_low_conf_count": 417,
-    "v2_low_conf_count": 3,
-    "v1_abroge_hallucinations": 213
+    "matched_sections": 1878,
+    "agreement_pct": 46.11,
+    "v1_low_conf_count": 800,
+    "v2_low_conf_count": 4,
+    "v1_abroge_hallucinations": 351
   },
   "codes": [
     {
@@ -60,6 +60,28 @@
       "ue_sections": 21,
       "v1_agreement_pct": 45.2,
       "cost_usd": 10.2276
+    },
+    {
+      "code_slug": "code_impots",
+      "code_titre": "Code général des impôts",
+      "model": "mistral-large-4",
+      "sections": 727,
+      "articles": 1966,
+      "indispensable": 102,
+      "facultatif": 313,
+      "a_supprimer": 312,
+      "pct_indispensable": 14.03,
+      "pct_facultatif": 43.05,
+      "pct_a_supprimer": 42.92,
+      "loi_sections": 625,
+      "loi_puis_decret_sections": 0,
+      "decret_allegement_sections": 0,
+      "decret_autonome_sections": 0,
+      "pct_loi_requise": 85.97,
+      "pct_decret_autonome": 0.0,
+      "ue_sections": 1,
+      "v1_agreement_pct": 47.7,
+      "cost_usd": 6.0632
     }
   ]
 }

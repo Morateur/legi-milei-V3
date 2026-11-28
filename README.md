@@ -11,17 +11,17 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 | Métrique | Valeur |
 |---|---|
-| **Codes analysés (V3)** | **1** (enrichissement progressif code par code) |
-| **Sections actives analysées** | **1,270** |
-| **Articles en vigueur couverts** | **7,231** |
-| **🟢 INDISPENSABLE** | **118** (9.3 %) |
-| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **1,004** (79.1 %) |
-| **🔴 À SUPPRIMER** *(abrogation sèche)* | **148** (11.7 %) |
-| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **535** (42.1 %) |
-| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **606** (47.7 %) |
-| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **7** (0.6 %) |
-| **Négociation UE requise (`NEGOCIATION_UE`)** | **21** (1.7 %) |
-| **Coût API cumulé (Batch -50 % + Cache)** | **$10.23** |
+| **Codes analysés (V3)** | **2** (enrichissement progressif code par code) |
+| **Sections actives analysées** | **1,997** |
+| **Articles en vigueur couverts** | **9,197** |
+| **🟢 INDISPENSABLE** | **220** (11.0 %) |
+| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **1,317** (65.9 %) |
+| **🔴 À SUPPRIMER** *(abrogation sèche)* | **460** (23.0 %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **1,160** (58.1 %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **606** (30.3 %) |
+| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **7** (0.4 %) |
+| **Négociation UE requise (`NEGOCIATION_UE`)** | **22** (1.1 %) |
+| **Coût API cumulé (Batch -50 % + Cache)** | **$16.55** |
 
 > **Précision constitutionnelle (audit V3.1 — art. 21 vs art. 34 / 37)** : la quasi-totalité des dispositions réglementaires (`R.`, `D.`, `A.`) d'un code sont des **décrets/arrêtés d'application** d'articles législatifs `L.`. Abroger sèchement un décret d'application sans abroger l'article `L.` parent **ne supprime pas la norme** et crée une insécurité juridique majeure. Le pipeline croise désormais chaque section réglementaire avec les articles `L.` actifs du snapshot LEGI afin de distinguer :
 > - `LOI_PUIS_DECRET` : suppression de fond impossible par décret seul (abroger la loi `L.` d'abord, puis le décret par coordination) ;
@@ -33,13 +33,14 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 | Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **42.1 %** | 606 | 7 | [PDF](analyses/code_commerce_v2.pdf) |
+| **Code général des impôts** | `mistral-large-4` | 727 | 1 966 | 14.0 % | 43.0 % | 42.9 % | **86.0 %** | 0 | 0 | [PDF](analyses/code_impots_v2.pdf) |
 
 ### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
 
-Sur les **1,193 sections communes** :
-- **Taux d'accord de catégorie** : **45.2 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
-- **Confiances cassées (≤ 30 %)** : **417 en v1 → 3 en v2**.
-- **Faux drapeaux `ABROGE` sur articles en vigueur** : **213 en v1 → 0 en v2**.
+Sur les **1,878 sections communes** :
+- **Taux d'accord de catégorie** : **46.1 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
+- **Confiances cassées (≤ 30 %)** : **800 en v1 → 4 en v2**.
+- **Faux drapeaux `ABROGE` sur articles en vigueur** : **351 en v1 → 0 en v2**.
 
 ---
 
@@ -70,7 +71,17 @@ python legi_milei.py publish
 
 # Audit indépendant reproductible sans le snapshot LEGI (7 Go)
 python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
+
+# Audit de centralité LEGI (graphe de citations externes — contribution @Morateur)
+python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.tar.gz --save-index db/legi_centrality_index.json --update-db
 ```
+
+---
+
+## Contributions & audits communautaires
+
+- **Audit constitutionnel V3.1** (distinction art. 21 vs art. 34/37 : décrets d'application vs décrets autonomes) et script de vérification indépendant [`scripts/audit_coherence.py`](scripts/audit_coherence.py).
+- **Audit de centralité juridique LEGI** ([`scripts/audit_centralite_legi.py`](scripts/audit_centralite_legi.py), contribution originale de [@Morateur](https://github.com/Morateur/legi-milei-V3)) : mesure les **citations externes** (`CITATION`, `CODIFICATION`, `APPLICATION`) sur l'ensemble des codes et lois non codifiées en vigueur afin de repérer les risques de renvois cassés en cascade lors d'une abrogation.
 
 ---
 

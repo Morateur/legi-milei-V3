@@ -165,6 +165,35 @@ MODELS: dict[str, ModelSpec] = {
         supports_explicit_cache=False,
         notes="Modèle frontier Gemini 4 (tarif de lancement ~116$ les 69 codes en Batch).",
     ),
+    # --- Mistral AI ---
+    "mistral-large": ModelSpec(
+        alias="mistral-large",
+        provider="mistral",
+        model_id="mistral-large-4",
+        display_name="Mistral Large 4",
+        input_per_m=0.70,
+        output_per_m=2.10,
+        cache_read_per_m=0.07,
+        cache_write_mult=1.0,
+        batch_discount=0.5,
+        context_window=256_000,
+        supports_explicit_cache=False,
+        notes="Flagship Mistral 2026 (~25-30$ les 69 codes en Batch). Très fort en droit français.",
+    ),
+    "mistral-medium": ModelSpec(
+        alias="mistral-medium",
+        provider="mistral",
+        model_id="mistral-medium-3.5",
+        display_name="Mistral Medium 3.5",
+        input_per_m=0.40,
+        output_per_m=1.20,
+        cache_read_per_m=0.04,
+        cache_write_mult=1.0,
+        batch_discount=0.5,
+        context_window=256_000,
+        supports_explicit_cache=False,
+        notes="Intermédiaire rapide Mistral (~15$ les 69 codes en Batch).",
+    ),
 }
 
 

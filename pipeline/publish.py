@@ -16,17 +16,23 @@ from pathlib import Path
 
 from . import db, diff_v1, reporting
 from .config import DB_PATH, PROJECT_ROOT
-from scripts import audit_coherence
+from scripts import audit_centralite_legi, audit_coherence
 
 DATA_DIR = PROJECT_ROOT / "data"
 ANALYSES_DIR = PROJECT_ROOT / "analyses"
 DOCS_DIR = PROJECT_ROOT / "docs"
+CENTRALITY_INDEX = PROJECT_ROOT / "db" / "legi_centrality_index.json"
 
 
 def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     ANALYSES_DIR.mkdir(parents=True, exist_ok=True)
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Si l'index de centralité LEGI pré-calculé existe, enrichir la base (<1s) avant export
+    if CENTRALITY_INDEX.exists():
+        full_idx = json.loads(CENTRALITY_INDEX.read_text(encoding="utf-8"))
+        audit_centralite_legi.apply_centrality_to_db(full_idx, db_path=db_path)
 
     rows = db.effective_classifications(db_path=db_path)
     if not rows:
@@ -241,7 +247,17 @@ python legi_milei.py publish
 
 # Audit indépendant reproductible sans le snapshot LEGI (7 Go)
 python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
+
+# Audit de centralité LEGI (graphe de citations externes — contribution @Morateur)
+python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.tar.gz --save-index db/legi_centrality_index.json --update-db
 ```
+
+---
+
+## Contributions & audits communautaires
+
+- **Audit constitutionnel V3.1** (distinction art. 21 vs art. 34/37 : décrets d'application vs décrets autonomes) et script de vérification indépendant [`scripts/audit_coherence.py`](scripts/audit_coherence.py).
+- **Audit de centralité juridique LEGI** ([`scripts/audit_centralite_legi.py`](scripts/audit_centralite_legi.py), contribution originale de [@Morateur](https://github.com/Morateur/legi-milei-V3)) : mesure les **citations externes** (`CITATION`, `CODIFICATION`, `APPLICATION`) sur l'ensemble des codes et lois non codifiées en vigueur afin de repérer les risques de renvois cassés en cascade lors d'une abrogation.
 
 ---
 

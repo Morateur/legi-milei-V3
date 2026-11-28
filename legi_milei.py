@@ -111,6 +111,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         max_budget_usd=args.max_budget_usd,
         limit=args.limit,
         pass_num=args.pass_num,
+        workers=args.workers,
         on_progress=_cb,
     )
     console.print(
@@ -292,6 +293,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--max-budget-usd", type=float, default=None)
     pr.add_argument("--limit", type=int, default=None)
     pr.add_argument("--pass-num", type=int, default=1)
+    pr.add_argument("--workers", type=int, default=1, help="Appels parallèles (ex: 12 pour Mistral)")
     pr.set_defaults(func=cmd_run)
 
     ps = sub.add_parser("submit-batch", help="Soumettre un job Batch API (-50% + Prompt Caching)")
