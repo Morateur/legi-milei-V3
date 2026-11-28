@@ -81,6 +81,7 @@ python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.t
 # Audit jurisprudentiel Open Data (CE/CAA + Cour de cassation + Conseil constitutionnel) + API Judilibre (PISTE)
 python scripts/audit_jurisprudence.py --legi-tar extracted/Freemium_legi_global_*.tar.gz --update-db
 python scripts/audit_jurisprudence.py --judilibre --update-db
+python scripts/audit_quadrants.py 
 ```
 
 ---
