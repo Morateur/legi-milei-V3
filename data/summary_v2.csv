@@ -1,2 +1,2 @@
 code_slug,code_titre,model,sections,articles,indispensable,facultatif,a_supprimer,pct_indispensable,pct_facultatif,pct_a_supprimer,loi_sections,loi_puis_decret_sections,decret_allegement_sections,decret_autonome_sections,pct_loi_requise,pct_decret_autonome,ue_sections,v1_agreement_pct,cost_usd
-code_commerce,Code de commerce,claude-opus-5-5,1270,7231,118,1004,148,9.29,79.06,11.65,359,168,594,27,41.5,2.13,21,45.2,10.2276
+code_commerce,Code de commerce,claude-opus-5-5,1270,7231,118,1004,148,9.29,79.06,11.65,359,176,606,7,42.13,0.55,21,45.2,10.2276

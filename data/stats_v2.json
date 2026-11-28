@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-28 14:32:01",
+  "updated_at": "2026-11-28 14:41:06",
   "codes_count": 1,
   "sections_count": 1270,
   "articles_count": 7231,
@@ -10,10 +10,10 @@
     "INDISPENSABLE": 118
   },
   "vehicles": {
-    "DECRET_APPLICATION_ALLEGEMENT": 594,
-    "LOI_PUIS_DECRET": 168,
+    "DECRET_APPLICATION_ALLEGEMENT": 606,
+    "LOI_PUIS_DECRET": 176,
     "NEGOCIATION_UE": 21,
-    "DECRET_AUTONOME": 27,
+    "DECRET_AUTONOME": 7,
     "AUCUN": 101,
     "LOI_ORDINAIRE": 359
   },
@@ -23,6 +23,13 @@
     "CONSERVER": 101,
     "FUSIONNER_DROIT_COMMUN": 109,
     "DECLASSER_REGLEMENTAIRE": 26
+  },
+  "audit_coherence": {
+    "ok": true,
+    "blocking_errors": 0,
+    "autonome_dead_shells": 4,
+    "autonome_captive_alerts": 0,
+    "missing_base_l": 0
   },
   "v1_comparison": {
     "matched_sections": 1193,
@@ -45,11 +52,11 @@
       "pct_facultatif": 79.06,
       "pct_a_supprimer": 11.65,
       "loi_sections": 359,
-      "loi_puis_decret_sections": 168,
-      "decret_allegement_sections": 594,
-      "decret_autonome_sections": 27,
-      "pct_loi_requise": 41.5,
-      "pct_decret_autonome": 2.13,
+      "loi_puis_decret_sections": 176,
+      "decret_allegement_sections": 606,
+      "decret_autonome_sections": 7,
+      "pct_loi_requise": 42.13,
+      "pct_decret_autonome": 0.55,
       "ue_sections": 21,
       "v1_agreement_pct": 45.2,
       "cost_usd": 10.2276

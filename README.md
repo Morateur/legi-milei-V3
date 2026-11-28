@@ -17,9 +17,9 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 | **🟢 INDISPENSABLE** | **118** (9.3 %) |
 | **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **1,004** (79.1 %) |
 | **🔴 À SUPPRIMER** *(abrogation sèche)* | **148** (11.7 %) |
-| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **527** (41.5 %) |
-| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **594** (46.8 %) |
-| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **27** (2.1 %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **535** (42.1 %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **606** (47.7 %) |
+| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **7** (0.6 %) |
 | **Négociation UE requise (`NEGOCIATION_UE`)** | **21** (1.7 %) |
 | **Coût API cumulé (Batch -50 % + Cache)** | **$10.23** |
 
@@ -32,7 +32,7 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 | Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **41.5 %** | 594 | 27 | [PDF](analyses/code_commerce_v2.pdf) |
+| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **42.1 %** | 606 | 7 | [PDF](analyses/code_commerce_v2.pdf) |
 
 ### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
 
@@ -63,9 +63,13 @@ python legi_milei.py estimate --budget 30
 # Soumettre un code complet en Batch API Opus 5.5
 python legi_milei.py submit-batch code_commerce --model claude-opus --max-budget-usd 12
 
-# Collecter les résultats et reconstruire data/, analyses/, docs/index.html et README.md
+# Collecter les résultats, requalifier art. 21/37, reconstruire et auditer les livrables
 python legi_milei.py collect
+python legi_milei.py requalify --code code_commerce
 python legi_milei.py publish
+
+# Audit indépendant reproductible sans le snapshot LEGI (7 Go)
+python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
 ```
 
 ---

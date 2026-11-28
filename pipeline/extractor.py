@@ -112,8 +112,9 @@ def detect_dominant_nature(articles: list[Article], path_hint: str = "") -> str:
     return f"Mixte ({summary})"
 
 
-_L_REF_RE = re.compile(r"\bL\.?\s*(\d{3,4}-\d[\w-]*)", re.IGNORECASE)
-_ANNEX_REF_RE = re.compile(r"ANNEXE\s+AUX?\s+ARTICLES?\s+([RDA]\.?\s*\d{3,4}-\d[\w-]*)", re.IGNORECASE)
+_L_REF_RE = re.compile(r"\bL\.?\s*(\d{1,4}(?:-\d+)+[\w-]*)", re.IGNORECASE)
+_TITLE_REG_ART_RE = re.compile(r"\b([RDA]\.?\s*\d{1,4}(?:-\d+)+[\w-]*)", re.IGNORECASE)
+_CHAP_PREFIX_RE = re.compile(r"^(\d{2}-\d{2}|\d{1,4})")
 _L_INDEX_CACHE: dict[str, tuple[set[str], set[str]]] = {}
 
 
@@ -151,9 +152,12 @@ def index_active_l_articles(
                 continue
             if stem:
                 stems.add(stem)
-                m = re.match(r"(\d+)", stem)
+                m = _CHAP_PREFIX_RE.match(stem)
                 if m:
                     chapters.add(m.group(1))
+                m_num = re.match(r"(\d+)", stem)
+                if m_num:
+                    chapters.add(m_num.group(1))
     _L_INDEX_CACHE[cache_key] = (stems, chapters)
     return stems, chapters
 
@@ -200,8 +204,8 @@ def detect_statutory_dependency(
     nums = list(article_nums or [])
     if not nums:
         nums = re.findall(r"^Article\s+([A-Z]\.?\s*\d[\w-]*)", payload_text or "", re.MULTILINE)
-    # Cas des annexes ("ANNEXE À L'ARTICLE A. 123-61-1")
-    for am in _ANNEX_REF_RE.finditer(f"{title} {path}"):
+    # Cas des annexes et titres citant des articles R./D./A. ("ANNEXE À L'ARTICLE A. 123-61-1", etc.)
+    for am in _TITLE_REG_ART_RE.finditer(f"{title} {path}"):
         nums.append(am.group(1))
 
     mirror_l: list[str] = []
@@ -214,7 +218,7 @@ def detect_statutory_dependency(
             if ref not in seen_l:
                 seen_l.add(ref)
                 mirror_l.append(ref)
-        mc = re.match(r"(\d+)", stem)
+        mc = _CHAP_PREFIX_RE.match(stem)
         if mc:
             ch = mc.group(1)
             if ch in chapters:
@@ -223,8 +227,10 @@ def detect_statutory_dependency(
             if len(ch) == 3 and ch.startswith("9"):
                 if ch in chapters or ("9" + ch[1:]) in chapters:
                     chap_l.add(f"L. {ch}-*")
-                # Livre IX adapte les livres I à VIII (ex. R. 961 = livre I, R. 966 = livre VI)
-                chap_l.add(f"Livre IX (adaptation législative outre-mer, art. L. 9xx)")
+                chap_l.add("Livre IX (adaptation législative outre-mer, art. L. 9xx)")
+        m_num = re.match(r"(\d+)", stem)
+        if m_num and m_num.group(1) in chapters:
+            chap_l.add(f"L. {m_num.group(1)}-*")
 
     linked_articles = (explicit_l + mirror_l)[:12]
     linked_chapters = sorted(chap_l)[:6]

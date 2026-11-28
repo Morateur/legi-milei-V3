@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
+from scripts import audit_coherence
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -325,8 +326,10 @@ class TestLegiMileiV2(unittest.TestCase):
                 self.assertEqual(eff_after["LEGISCTA0000000002"]["vehicule_juridique"], "LOI_PUIS_DECRET")
                 self.assertIn("DECRET_APPLICATION", json.loads(eff_after["LEGISCTA0000000002"]["drapeaux_json"]))
 
-                # Rapports CSV + HTML + PDF
+                # Rapports CSV + HTML + PDF + audit indépendant
                 csv_out = reporting.export_csv(tmp_path / "out.csv", db_path=db_path)
+                aud = audit_coherence.audit_csv(csv_out)
+                self.assertTrue(aud["ok"], f"Audit failed: {aud}")
                 html_out = reporting.build_html_dashboard(tmp_path / "dash.html", db_path=db_path)
                 pdf_out = reporting.build_pdf_report("code_civil", out_path=tmp_path / "civil.pdf", db_path=db_path)
                 self.assertTrue(csv_out.exists() and csv_out.stat().st_size > 100)

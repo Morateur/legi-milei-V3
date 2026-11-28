@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import db, diff_v1, reporting
 from .config import DB_PATH, PROJECT_ROOT
+from scripts import audit_coherence
 
 DATA_DIR = PROJECT_ROOT / "data"
 ANALYSES_DIR = PROJECT_ROOT / "analyses"
@@ -90,7 +91,10 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
         w.writeheader()
         w.writerows(summary_rows)
 
-    # 3. Stats JSON globales
+    # 3. Audit de cohérence indépendant sur le CSV publié
+    audit_res = audit_coherence.audit_csv(csv_global)
+
+    # 4. Stats JSON globales
     gstats = db.global_stats(db_path=db_path)
     v1_global = diff_v1.compare_v1_vs_v2(db_path=db_path)
     stats_payload = {
@@ -102,6 +106,13 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
         "categories": gstats["categories"],
         "vehicles": gstats["vehicles"],
         "actions": gstats["actions"],
+        "audit_coherence": {
+            "ok": audit_res["ok"],
+            "blocking_errors": audit_res["blocking_errors"],
+            "autonome_dead_shells": audit_res["autonome_dead_shells"],
+            "autonome_captive_alerts": len(audit_res["autonome_captive_alerts"]),
+            "missing_base_l": audit_res["missing_base_l"],
+        },
         "v1_comparison": {
             "matched_sections": v1_global["matched_sections"],
             "agreement_pct": round(v1_global["agreement_pct"], 2),
@@ -223,9 +234,13 @@ python legi_milei.py estimate --budget 30
 # Soumettre un code complet en Batch API Opus 5.5
 python legi_milei.py submit-batch code_commerce --model claude-opus --max-budget-usd 12
 
-# Collecter les résultats et reconstruire data/, analyses/, docs/index.html et README.md
+# Collecter les résultats, requalifier art. 21/37, reconstruire et auditer les livrables
 python legi_milei.py collect
+python legi_milei.py requalify --code code_commerce
 python legi_milei.py publish
+
+# Audit indépendant reproductible sans le snapshot LEGI (7 Go)
+python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
 ```
 
 ---
