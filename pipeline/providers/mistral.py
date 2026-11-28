@@ -146,7 +146,7 @@ class MistralProvider(BaseProvider):
                 use_schema = False
                 continue
 
-            if r.status_code in (429, 500, 502, 503) and attempt < 3:
+            if r.status_code in (429, 500, 502, 503, 504, 520, 522, 524) and attempt < 3:
                 retry_after = float(r.headers.get("retry-after", 2 ** (attempt + 1)))
                 time.sleep(min(retry_after, 30.0))
                 continue

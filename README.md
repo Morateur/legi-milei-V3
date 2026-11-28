@@ -11,17 +11,17 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 | Métrique | Valeur |
 |---|---|
-| **Codes analysés (V3)** | **2** (enrichissement progressif code par code) |
-| **Sections actives analysées** | **1,997** |
-| **Articles en vigueur couverts** | **9,197** |
-| **🟢 INDISPENSABLE** | **220** (11.0 %) |
-| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **1,317** (65.9 %) |
-| **🔴 À SUPPRIMER** *(abrogation sèche)* | **460** (23.0 %) |
-| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **1,160** (58.1 %) |
-| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **606** (30.3 %) |
-| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **7** (0.4 %) |
-| **Négociation UE requise (`NEGOCIATION_UE`)** | **22** (1.1 %) |
-| **Coût API cumulé (Batch -50 % + Cache)** | **$16.55** |
+| **Codes analysés (V3)** | **4** (enrichissement progressif code par code) |
+| **Sections actives analysées** | **3,451** |
+| **Articles en vigueur couverts** | **13,353** |
+| **🟢 INDISPENSABLE** | **499** (14.5 %) |
+| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **2,192** (63.5 %) |
+| **🔴 À SUPPRIMER** *(abrogation sèche)* | **760** (22.0 %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **1,866** (54.1 %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **1,004** (29.1 %) |
+| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **81** (2.3 %) |
+| **Négociation UE requise (`NEGOCIATION_UE`)** | **22** (0.6 %) |
+| **Coût API cumulé (Batch -50 % + Cache)** | **$28.75** |
 
 > **Précision constitutionnelle (audit V3.1 — art. 21 vs art. 34 / 37)** : la quasi-totalité des dispositions réglementaires (`R.`, `D.`, `A.`) d'un code sont des **décrets/arrêtés d'application** d'articles législatifs `L.`. Abroger sèchement un décret d'application sans abroger l'article `L.` parent **ne supprime pas la norme** et crée une insécurité juridique majeure. Le pipeline croise désormais chaque section réglementaire avec les articles `L.` actifs du snapshot LEGI afin de distinguer :
 > - `LOI_PUIS_DECRET` : suppression de fond impossible par décret seul (abroger la loi `L.` d'abord, puis le décret par coordination) ;
@@ -33,14 +33,16 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 | Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **42.1 %** | 606 | 7 | [PDF](analyses/code_commerce_v2.pdf) |
+| **Code de la commande publique** | `mistral-large-4` | 778 | 1 789 | 26.5 % | 54.4 % | 19.1 % | **44.9 %** | 174 | 51 | [PDF](analyses/code_commande_publique_v2.pdf) |
 | **Code général des impôts** | `mistral-large-4` | 727 | 1 966 | 14.0 % | 43.0 % | 42.9 % | **86.0 %** | 0 | 0 | [PDF](analyses/code_impots_v2.pdf) |
+| **Code de l'urbanisme** | `mistral-large-4` | 676 | 2 367 | 10.8 % | 66.9 % | 22.3 % | **52.8 %** | 224 | 23 | [PDF](analyses/code_urbanisme_v2.pdf) |
 
 ### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
 
-Sur les **1,878 sections communes** :
-- **Taux d'accord de catégorie** : **46.1 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
-- **Confiances cassées (≤ 30 %)** : **800 en v1 → 4 en v2**.
-- **Faux drapeaux `ABROGE` sur articles en vigueur** : **351 en v1 → 0 en v2**.
+Sur les **3,205 sections communes** :
+- **Taux d'accord de catégorie** : **44.1 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
+- **Confiances cassées (≤ 30 %)** : **1,485 en v1 → 4 en v2**.
+- **Faux drapeaux `ABROGE` sur articles en vigueur** : **517 en v1 → 0 en v2**.
 
 ---
 
