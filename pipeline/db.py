@@ -127,11 +127,19 @@ def connect(db_path: Path = DB_PATH):
 def init_db(db_path: Path = DB_PATH) -> None:
     with connect(db_path) as c:
         c.executescript(SCHEMA)
-        # Migration douce v3.1 / v3.2 : base_legislative_json + centralité LEGI
+        # Migration douce v3.1 / v3.2 / v3.5 : base_legislative_json + centralité LEGI + jurisprudence
         cols = {r["name"] for r in c.execute("PRAGMA table_info(sections)").fetchall()}
         if "base_legislative_json" not in cols:
             c.execute("ALTER TABLE sections ADD COLUMN base_legislative_json TEXT DEFAULT '[]'")
-        for col in ("citations_externes_total", "citations_externes_max", "citations_internes_total"):
+        for col in (
+            "citations_externes_total",
+            "citations_externes_max",
+            "citations_internes_total",
+            "juri_decisions_total",
+            "juri_admin_count",
+            "juri_judiciaire_count",
+            "juri_constit_count",
+        ):
             if col not in cols:
                 c.execute(f"ALTER TABLE sections ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
 
@@ -402,6 +410,10 @@ def effective_classifications(code_slug: str | None = None, db_path: Path = DB_P
                    COALESCE(s.citations_externes_total, 0) AS citations_externes_total,
                    COALESCE(s.citations_externes_max, 0) AS citations_externes_max,
                    COALESCE(s.citations_internes_total, 0) AS citations_internes_total,
+                   COALESCE(s.juri_decisions_total, 0) AS juri_decisions_total,
+                   COALESCE(s.juri_admin_count, 0) AS juri_admin_count,
+                   COALESCE(s.juri_judiciaire_count, 0) AS juri_judiciaire_count,
+                   COALESCE(s.juri_constit_count, 0) AS juri_constit_count,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.section_id
                        ORDER BY c.pass_num DESC, c.run_id DESC, c.cls_id DESC
@@ -421,6 +433,10 @@ def effective_classifications(code_slug: str | None = None, db_path: Path = DB_P
                    COALESCE(s.citations_externes_total, 0) AS citations_externes_total,
                    COALESCE(s.citations_externes_max, 0) AS citations_externes_max,
                    COALESCE(s.citations_internes_total, 0) AS citations_internes_total,
+                   COALESCE(s.juri_decisions_total, 0) AS juri_decisions_total,
+                   COALESCE(s.juri_admin_count, 0) AS juri_admin_count,
+                   COALESCE(s.juri_judiciaire_count, 0) AS juri_judiciaire_count,
+                   COALESCE(s.juri_constit_count, 0) AS juri_constit_count,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.section_id
                        ORDER BY c.pass_num DESC, c.run_id DESC, c.cls_id DESC

@@ -45,6 +45,10 @@ def export_csv(out_path: Path | None = None, *, code_slug: str | None = None, db
         "citations_externes_total",
         "citations_externes_max",
         "citations_internes_total",
+        "juri_decisions_total",
+        "juri_admin_count",
+        "juri_judiciaire_count",
+        "juri_constit_count",
         "alternative",
         "justification",
         "tokens_in",
@@ -97,6 +101,10 @@ def build_html_dashboard(
             "cit_ext": int(r.get("citations_externes_total") or 0),
             "cit_ext_max": int(r.get("citations_externes_max") or 0),
             "cit_int": int(r.get("citations_internes_total") or 0),
+            "juri": int(r.get("juri_decisions_total") or 0),
+            "juri_adm": int(r.get("juri_admin_count") or 0),
+            "juri_jud": int(r.get("juri_judiciaire_count") or 0),
+            "juri_cc": int(r.get("juri_constit_count") or 0),
             "alt": r["alternative"],
             "just": r["justification"],
         })
@@ -182,8 +190,16 @@ def build_html_dashboard(
       <option value="2">Passe 2 (frontier uniquement)</option>
       <option value="1">Passe 1 uniquement</option>
     </select>
+    <select id="fJuri">
+      <option value="">Toute jurisprudence</option>
+      <option value="any">Avec jurisprudence (≥ 1 déc.)</option>
+      <option value="high">Fort contentieux (≥ 20 déc.)</option>
+      <option value="constit">Contrôle Conseil constitutionnel / QPC</option>
+      <option value="zero">0 décision (signal droit peu contentieux / mort)</option>
+    </select>
     <select id="fSort">
       <option value="conf">Tri : Confiance décroissante</option>
+      <option value="juri">Tri : Jurisprudence (contentieux décroissant)</option>
       <option value="cit_ext">Tri : Risque de cascade (citations externes)</option>
     </select>
   </div>
@@ -215,6 +231,8 @@ function renderKpis(rows) {{
   const loi = rows.filter(r => r.veh === 'LOI_ORDINAIRE' || r.veh === 'LOI_ORGANIQUE' || r.veh === 'LOI_PUIS_DECRET').length;
   const allg = rows.filter(r => r.veh === 'DECRET_APPLICATION_ALLEGEMENT').length;
   const auto = rows.filter(r => r.veh === 'DECRET_AUTONOME').length;
+  const juriAny = rows.filter(r => (r.juri || 0) > 0).length;
+  const juriCc = rows.filter(r => (r.juri_cc || 0) > 0).length;
   document.getElementById('kpis').innerHTML = `
     <div class="kpi"><div class="lbl">Sections filtrées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
     <div class="kpi"><div class="lbl">À supprimer</div><div class="val" style="color:var(--red)">${{cS}} (${{(cS*100/n).toFixed(1)}}%)</div></div>
@@ -222,7 +240,7 @@ function renderKpis(rows) {{
     <div class="kpi"><div class="lbl">Indispensable</div><div class="val" style="color:var(--green)">${{cI}} (${{(cI*100/n).toFixed(1)}}%)</div></div>
     <div class="kpi"><div class="lbl">Loi requise (L. / Loi→Décret)</div><div class="val" style="color:var(--blue)">${{loi}} (${{(loi*100/n).toFixed(1)}}%)</div></div>
     <div class="kpi"><div class="lbl">Allègement décret (loi const.)</div><div class="val">${{allg}} (${{(allg*100/n).toFixed(1)}}%)</div></div>
-    <div class="kpi"><div class="lbl">Décret autonome / caduc seul</div><div class="val" style="color:#0f766e">${{auto}} (${{(auto*100/n).toFixed(1)}}%)</div></div>
+    <div class="kpi"><div class="lbl">Citées en jurisprudence</div><div class="val" style="color:#6d28d9">${{juriAny}} (${{(juriAny*100/n).toFixed(1)}}% · CC: ${{juriCc}})</div></div>
   `;
 }}
 
@@ -230,7 +248,8 @@ function render() {{
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   page = Math.min(page, totalPages);
   const slice = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  document.getElementById('count').textContent = `${{filtered.length}} résultats (triés par confiance décroissante)`;
+  const srtLbl = document.getElementById('fSort').selectedOptions[0].textContent;
+  document.getElementById('count').textContent = `${{filtered.length}} résultats (${{srtLbl}})`;
   document.getElementById('pageInfo').textContent = `Page ${{page}} / ${{totalPages}}`;
   document.getElementById('prev').disabled = page <= 1;
   document.getElementById('next').disabled = page >= totalPages;
@@ -254,6 +273,7 @@ function render() {{
         ${{r.keys.length ? ' · <b>Articles clés :</b> ' + r.keys.map(esc).join(', ') : ''}}
         ${{r.base_l.length ? ' · <b>Base législative L. liée :</b> ' + r.base_l.slice(0, 6).map(esc).join(', ') : ''}}
         ${{r.cit_ext > 0 ? ' · <b style="color:#b45309">Citations externes LEGI :</b> ' + r.cit_ext + ' (max ' + r.cit_ext_max + '/art., internes ' + r.cit_int + ')' : ''}}
+        ${{r.juri > 0 ? ' · <b style="color:#6d28d9">Jurisprudence Open Data :</b> ' + r.juri + ' (CE/CAA ' + r.juri_adm + ' · Cass. ' + r.juri_jud + ' · CC ' + r.juri_cc + ')' : ''}}
       </div>
       <div style="margin-top:6px">${{r.flags.map(f => `<span class="tag">${{esc(f)}}</span>`).join('')}}</div>
     </div>
@@ -267,6 +287,7 @@ function applyFilters() {{
   const veh = document.getElementById('fVeh').value;
   const act = document.getElementById('fAct').value;
   const pas = document.getElementById('fPass').value;
+  const jur = document.getElementById('fJuri').value;
   const srt = document.getElementById('fSort').value;
   filtered = DATA.filter(r =>
     (!c || r.code === c) &&
@@ -274,14 +295,15 @@ function applyFilters() {{
     (!veh || r.veh === veh) &&
     (!act || r.act === act) &&
     (!pas || String(r.pass) === pas) &&
+    (!jur || (jur === 'any' && r.juri > 0) || (jur === 'high' && r.juri >= 20) || (jur === 'constit' && r.juri_cc > 0) || (jur === 'zero' && r.juri === 0)) &&
     (!q || (r.title + ' ' + r.path + ' ' + r.just + ' ' + r.code + ' ' + r.keys.join(' ')).toLowerCase().includes(q))
-  ).sort((a, b) => srt === 'cit_ext' ? ((b.cit_ext || 0) - (a.cit_ext || 0)) : ((b.conf || 0) - (a.conf || 0)));
+  ).sort((a, b) => srt === 'cit_ext' ? ((b.cit_ext || 0) - (a.cit_ext || 0)) : srt === 'juri' ? ((b.juri || 0) - (a.juri || 0)) : ((b.conf || 0) - (a.conf || 0)));
   page = 1;
   renderKpis(filtered);
   render();
 }}
 
-['q','fCode','fCat','fVeh','fAct','fPass','fSort'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+['q','fCode','fCat','fVeh','fAct','fPass','fJuri','fSort'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
 document.getElementById('prev').onclick = () => {{ if (page > 1) {{ page--; render(); }} }};
 document.getElementById('next').onclick = () => {{ page++; render(); }};
 applyFilters();

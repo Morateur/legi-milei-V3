@@ -16,12 +16,14 @@ from pathlib import Path
 
 from . import db, diff_v1, reporting
 from .config import DB_PATH, PROJECT_ROOT
-from scripts import audit_centralite_legi, audit_coherence
+from scripts import audit_centralite_legi, audit_coherence, audit_jurisprudence
 
 DATA_DIR = PROJECT_ROOT / "data"
 ANALYSES_DIR = PROJECT_ROOT / "analyses"
 DOCS_DIR = PROJECT_ROOT / "docs"
 CENTRALITY_INDEX = PROJECT_ROOT / "db" / "legi_centrality_index.json"
+ARTICLES_INDEX = PROJECT_ROOT / "db" / "legi_articles_index.json"
+JURI_INDEX = PROJECT_ROOT / "db" / "jurisprudence_index.json"
 
 
 def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
@@ -33,6 +35,12 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
     if CENTRALITY_INDEX.exists():
         full_idx = json.loads(CENTRALITY_INDEX.read_text(encoding="utf-8"))
         audit_centralite_legi.apply_centrality_to_db(full_idx, db_path=db_path)
+
+    # Si l'index jurisprudentiel Open Data existe, enrichir la base (<1s) avant export
+    if ARTICLES_INDEX.exists() and JURI_INDEX.exists():
+        arts_idx = json.loads(ARTICLES_INDEX.read_text(encoding="utf-8"))
+        juri_idx = json.loads(JURI_INDEX.read_text(encoding="utf-8"))
+        audit_jurisprudence.apply_jurisprudence_to_db(arts_idx, juri_idx, db_path=db_path)
 
     rows = db.effective_classifications(db_path=db_path)
     if not rows:
@@ -84,6 +92,9 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
             "pct_loi_requise": round((c_loi_direct + c_loi_puis_dec) * 100.0 / n, 2),
             "pct_decret_autonome": round(c_dec_auto * 100.0 / n, 2),
             "ue_sections": c_ue,
+            "sections_avec_juri": sum(1 for i in items if int(i.get("juri_decisions_total") or 0) > 0),
+            "juri_decisions_total": sum(int(i.get("juri_decisions_total") or 0) for i in items),
+            "juri_constit_sections": sum(1 for i in items if int(i.get("juri_constit_count") or 0) > 0),
             "v1_agreement_pct": round(v1_cmp["agreement_pct"], 1),
             "cost_usd": round(cost, 4),
         })
@@ -250,6 +261,9 @@ python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
 
 # Audit de centralité LEGI (graphe de citations externes — contribution @Morateur)
 python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.tar.gz --save-index db/legi_centrality_index.json --update-db
+
+# Audit jurisprudentiel Open Data (CE/CAA + Cour de cassation + Conseil constitutionnel)
+python scripts/audit_jurisprudence.py --legi-tar extracted/Freemium_legi_global_*.tar.gz --update-db
 ```
 
 ---
@@ -258,6 +272,7 @@ python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.t
 
 - **Audit constitutionnel V3.1** (distinction art. 21 vs art. 34/37 : décrets d'application vs décrets autonomes) et script de vérification indépendant [`scripts/audit_coherence.py`](scripts/audit_coherence.py).
 - **Audit de centralité juridique LEGI** ([`scripts/audit_centralite_legi.py`](scripts/audit_centralite_legi.py), contribution originale de [@Morateur](https://github.com/Morateur/legi-milei-V3)) : mesure les **citations externes** (`CITATION`, `CODIFICATION`, `APPLICATION`) sur l'ensemble des codes et lois non codifiées en vigueur afin de repérer les risques de renvois cassés en cascade lors d'une abrogation.
+- **Audit jurisprudentiel Open Data** ([`scripts/audit_jurisprudence.py`](scripts/audit_jurisprudence.py)) : croise chaque section active avec les décisions en accès libre de la **Justice administrative** (`opendata.justice-administrative.fr` — CE & CAA), de la **Cour de cassation** (DILA `CASS`) et du **Conseil constitutionnel** (DILA `CONSTIT` — DC/QPC), afin de mesurer la contentiosité réelle, repérer les verrous QPC et distinguer le « droit vivant » du « droit mort ».
 
 ---
 

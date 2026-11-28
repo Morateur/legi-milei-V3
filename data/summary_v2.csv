@@ -1,6 +1,6 @@
-code_slug,code_titre,model,sections,articles,indispensable,facultatif,a_supprimer,pct_indispensable,pct_facultatif,pct_a_supprimer,loi_sections,loi_puis_decret_sections,decret_allegement_sections,decret_autonome_sections,pct_loi_requise,pct_decret_autonome,ue_sections,v1_agreement_pct,cost_usd
-code_commerce,Code de commerce,claude-opus-5-5,1270,7231,118,1004,148,9.29,79.06,11.65,359,176,606,7,42.13,0.55,21,45.2,10.2276
-code_commande_publique,Code de la commande publique,mistral-large-4,778,1789,206,423,149,26.48,54.37,19.15,199,150,174,51,44.86,6.56,0,40.2,6.4602
-code_impots,Code général des impôts,mistral-large-4,727,1966,102,313,312,14.03,43.05,42.92,625,0,0,0,85.97,0.0,1,47.7,6.0632
-code_urbanisme,Code de l'urbanisme,mistral-large-4,676,2367,73,452,151,10.8,66.86,22.34,258,99,224,23,52.81,3.4,0,42.4,5.7351
-code_impositions_biens_services,Code des impositions sur les biens et services,mistral-large-4,445,1295,31,186,228,6.97,41.8,51.24,260,73,79,2,74.83,0.45,0,49.2,3.4237
+code_slug,code_titre,model,sections,articles,indispensable,facultatif,a_supprimer,pct_indispensable,pct_facultatif,pct_a_supprimer,loi_sections,loi_puis_decret_sections,decret_allegement_sections,decret_autonome_sections,pct_loi_requise,pct_decret_autonome,ue_sections,sections_avec_juri,juri_decisions_total,juri_constit_sections,v1_agreement_pct,cost_usd
+code_commerce,Code de commerce,claude-opus-5-5,1270,7231,118,1004,148,9.29,79.06,11.65,359,176,606,7,42.13,0.55,21,384,4843,79,45.2,10.2276
+code_commande_publique,Code de la commande publique,mistral-large-4,778,1789,206,423,149,26.48,54.37,19.15,199,150,174,51,44.86,6.56,0,123,344,7,40.2,6.4602
+code_impots,Code général des impôts,mistral-large-4,727,1966,102,313,312,14.03,43.05,42.92,625,0,0,0,85.97,0.0,1,285,5930,154,47.7,6.0632
+code_urbanisme,Code de l'urbanisme,mistral-large-4,676,2367,73,452,151,10.8,66.86,22.34,258,99,224,23,52.81,3.4,0,332,8136,30,42.4,5.7351
+code_impositions_biens_services,Code des impositions sur les biens et services,mistral-large-4,445,1295,31,186,228,6.97,41.8,51.24,260,73,79,2,74.83,0.45,0,11,25,8,49.2,3.4237

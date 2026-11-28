@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
-from scripts import audit_coherence
+from scripts import audit_coherence, audit_jurisprudence
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -337,6 +337,47 @@ class TestLegiMileiV2(unittest.TestCase):
                 self.assertTrue(pdf_out.exists() and pdf_out.stat().st_size > 1000)
             finally:
                 _codes.CODES["code_civil"]["leaves_csv"] = orig_csv
+
+    def test_jurisprudence_citation_extractor_and_db_enrichment(self):
+        valid_by_code = {
+            "code_urbanisme": {
+                "L600-1-2": ["LEGISCTA000001"],
+                "R421-14": ["LEGISCTA000002"],
+            },
+            "code_impots": {
+                "150-0BTER": ["LEGISCTA000003"],
+                "209": ["LEGISCTA000004"],
+                "2": ["LEGISCTA000005"],
+            },
+            "code_commerce": {
+                "L442-1": ["LEGISCTA000006"],
+            },
+        }
+        pat, aliases = audit_jurisprudence.build_code_alias_matcher(set(valid_by_code.keys()))
+        lien_pat = audit_jurisprudence.build_lien_matcher(aliases)
+
+        text = audit_jurisprudence.strip_accents_lower(
+            "Vu le code de l'urbanisme, notamment ses articles L. 600-1-2 et R. 421-14 ; "
+            "Considérant qu'en vertu de l'article 150-0 B ter, I, 2° du code général des impôts "
+            "dans sa rédaction issue de la loi n° 2020-1721, l'article 209 du CGI s'applique. "
+            "L'article 2 est hors sujet ici. Aux termes de l'article L. 442-1 du code de commerce."
+        )
+        hits = audit_jurisprudence.extract_citations_from_text(
+            text, pat, aliases, valid_by_code
+        )
+        self.assertIn(("code_urbanisme", "L600-1-2"), hits)
+        self.assertIn(("code_urbanisme", "R421-14"), hits)
+        self.assertIn(("code_impots", "150-0BTER"), hits)
+        self.assertIn(("code_impots", "209"), hits)
+        self.assertIn(("code_commerce", "L442-1"), hits)
+        # Ne doit pas confondre "2°" ou "L'article 2 est hors sujet. Aux termes de..." avec l'art. 2 du CGI
+        self.assertNotIn(("code_impots", "2"), hits)
+
+        # Vérifie aussi le parsing dédié des balises <LIEN> DILA
+        lien_hits = audit_jurisprudence.extract_citations_from_text(
+            "", pat, aliases, valid_by_code, lien_texts=["code de commerce l442-1", "cgi 209"], lien_pattern=lien_pat
+        )
+        self.assertEqual(lien_hits, {("code_commerce", "L442-1"), ("code_impots", "209")})
 
 
 if __name__ == "__main__":
