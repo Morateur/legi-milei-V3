@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-28 20:07:27",
+  "updated_at": "2026-11-28 20:43:19",
   "codes_count": 5,
   "sections_count": 3896,
   "articles_count": 14648,
@@ -58,8 +58,8 @@
       "pct_loi_requise": 42.13,
       "pct_decret_autonome": 0.55,
       "ue_sections": 21,
-      "sections_avec_juri": 384,
-      "juri_decisions_total": 4843,
+      "sections_avec_juri": 847,
+      "juri_decisions_total": 762321,
       "juri_constit_sections": 79,
       "v1_agreement_pct": 45.2,
       "cost_usd": 10.2276
@@ -83,8 +83,8 @@
       "pct_loi_requise": 44.86,
       "pct_decret_autonome": 6.56,
       "ue_sections": 0,
-      "sections_avec_juri": 123,
-      "juri_decisions_total": 344,
+      "sections_avec_juri": 233,
+      "juri_decisions_total": 1127,
       "juri_constit_sections": 7,
       "v1_agreement_pct": 40.2,
       "cost_usd": 6.4602
@@ -108,8 +108,8 @@
       "pct_loi_requise": 85.97,
       "pct_decret_autonome": 0.0,
       "ue_sections": 1,
-      "sections_avec_juri": 285,
-      "juri_decisions_total": 5930,
+      "sections_avec_juri": 505,
+      "juri_decisions_total": 27256,
       "juri_constit_sections": 154,
       "v1_agreement_pct": 47.7,
       "cost_usd": 6.0632
@@ -133,8 +133,8 @@
       "pct_loi_requise": 52.81,
       "pct_decret_autonome": 3.4,
       "ue_sections": 0,
-      "sections_avec_juri": 332,
-      "juri_decisions_total": 8136,
+      "sections_avec_juri": 455,
+      "juri_decisions_total": 21079,
       "juri_constit_sections": 30,
       "v1_agreement_pct": 42.4,
       "cost_usd": 5.7351
@@ -158,8 +158,8 @@
       "pct_loi_requise": 74.83,
       "pct_decret_autonome": 0.45,
       "ue_sections": 0,
-      "sections_avec_juri": 11,
-      "juri_decisions_total": 25,
+      "sections_avec_juri": 36,
+      "juri_decisions_total": 62,
       "juri_constit_sections": 8,
       "v1_agreement_pct": 49.2,
       "cost_usd": 3.4237

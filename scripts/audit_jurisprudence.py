@@ -18,13 +18,17 @@ Architecture en deux temps (comme `audit_centralite_legi.py`) :
 from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
 import sys
 import tarfile
+import threading
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
@@ -38,7 +42,22 @@ from pipeline.codes import CODES
 DEFAULT_DB = PROJECT_ROOT / "db" / "legi_milei_v2.sqlite"
 DEFAULT_ARTICLES_INDEX = PROJECT_ROOT / "db" / "legi_articles_index.json"
 DEFAULT_JURI_INDEX = PROJECT_ROOT / "db" / "jurisprudence_index.json"
+DEFAULT_JUDILIBRE_CACHE = PROJECT_ROOT / "db" / "judilibre_sections_cache.json"
 DEFAULT_OPENDATA_DIR = PROJECT_ROOT / "extracted" / "opendata"
+
+JUDILIBRE_ENDPOINTS = {
+    "sandbox": {
+        "oauth": "https://sandbox-oauth.piste.gouv.fr/api/oauth/token",
+        "api": "https://sandbox-api.piste.gouv.fr/cassation/judilibre/v1.0",
+    },
+    "production": {
+        "oauth": "https://oauth.piste.gouv.fr/api/oauth/token",
+        "api": "https://api.piste.gouv.fr/cassation/judilibre/v1.0",
+    },
+}
+JUDILIBRE_JURISDICTIONS = ["cc", "ca", "tj", "tcom"]
+_PAYLOAD_ART_HEADER_RE = re.compile(r"^Article\s+([^\n(]+?)\s*(?:\(|$)", re.MULTILINE)
+_PREFIX_NO_DOT_RE = re.compile(r"^(LO|L|R|D|A)\s*\*?\s*(\d)", re.IGNORECASE)
 
 # Suffixes latins utilisés dans les numéros d'articles français (notamment CGI)
 _LATIN_SUFFIX = (
@@ -536,10 +555,271 @@ def aggregate_to_sections(
     return stats
 
 
-def apply_jurisprudence_to_db(
-    articles_index: dict,
-    juri_index: dict,
+def extract_section_article_nums(payload_text: str) -> list[str]:
+    """Extrait la liste ordonnée et normalisée pour Judilibre des numéros d'articles d'une section SQLite."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for m in _PAYLOAD_ART_HEADER_RE.finditer(payload_text or ""):
+        raw = " ".join(m.group(1).strip().split())
+        if not raw or raw.lower().startswith("annexe"):
+            continue
+        # Nettoyer suffixe " Annexe" éventuel (ex: "A462-4 Annexe" -> "A462-4")
+        raw = re.sub(r"\s+annexe\b.*$", "", raw, flags=re.IGNORECASE).strip()
+        if not raw:
+            continue
+        # Normaliser "L442-1" / "R*421-1" -> "L. 442-1" / "R. 421-1" (format indexé par Judilibre)
+        fmt = _PREFIX_NO_DOT_RE.sub(lambda mm: f"{mm.group(1).upper()}. {mm.group(2)}", raw)
+        key = fmt.upper()
+        if key not in seen:
+            seen.add(key)
+            out.append(fmt)
+    return out
+
+
+def build_judilibre_queries(code_titre: str, art_nums: list[str], *, chunk_size: int = 12) -> list[str]:
+    """
+    Construit une ou plusieurs requêtes Elasticsearch Judilibre (`operator=and`, opérateur `|`)
+    garantissant une correspondance exacte (zéro bruit sur les montants/dates) et dédoublonnée par section.
+    """
+    if not art_nums:
+        return []
+    clauses: list[str] = []
+    for num in art_nums:
+        if re.match(r"^(?:LO|L|R|D|A)\.\s*\d", num, re.IGNORECASE):
+            clauses.append(f'"{num}"')
+        else:
+            # Numéros purement numériques (CGI, Code civil...) : exiger le mot "article(s)" pour éviter les faux positifs
+            clauses.append(f'("article {num}" | "articles {num}")')
+
+    code_clean = code_titre.replace(" (nouveau)", "").strip()
+    if code_clean.lower() == "code général des impôts":
+        code_clause = '("code général des impôts" | "CGI")'
+    else:
+        code_clause = f'"{code_clean}"'
+
+    queries: list[str] = []
+    for i in range(0, len(clauses), chunk_size):
+        sub = clauses[i : i + chunk_size]
+        arts_expr = sub[0] if len(sub) == 1 else f"({' | '.join(sub)})"
+        # IMPORTANT : l'opérateur `+` explicite est indispensable dans Judilibre (simple_query_string)
+        # sinon la présence de `|` ou de mots-outils dans le titre du code transforme l'espace en OU !
+        queries.append(f"{arts_expr} + {code_clause}")
+    return queries
+
+
+class JudilibreClient:
+    """Client léger OAuth 2.0 pour l'API Judilibre (PISTE) avec contrôle de débit thread-safe."""
+
+    def __init__(
+        self,
+        *,
+        env: str | None = None,
+        client_id: str | None = None,
+        client_secret: str | None = None,
+        max_rps: float = 12.0,
+    ) -> None:
+        from dotenv import load_dotenv
+        import requests
+
+        load_dotenv(PROJECT_ROOT / ".env")
+        self._requests = requests
+        self.env = (env or os.environ.get("PISTE_ENV", "sandbox")).strip().lower()
+        if self.env not in JUDILIBRE_ENDPOINTS:
+            raise ValueError(f"PISTE_ENV invalide : {self.env!r} (attendu 'sandbox' ou 'production').")
+        self.client_id = (client_id or os.environ.get("PISTE_CLIENT_ID", "")).strip()
+        self.client_secret = (client_secret or os.environ.get("PISTE_CLIENT_SECRET", "")).strip()
+        if not self.client_id or not self.client_secret:
+            raise RuntimeError("PISTE_CLIENT_ID / PISTE_CLIENT_SECRET manquants dans .env.")
+
+        self.oauth_url = JUDILIBRE_ENDPOINTS[self.env]["oauth"]
+        self.api_base = JUDILIBRE_ENDPOINTS[self.env]["api"]
+        self._token: str = ""
+        self._token_exp: float = 0.0
+        self._tok_lock = threading.Lock()
+        self._rate_lock = threading.Lock()
+        self._min_interval = 1.0 / max(1.0, max_rps)
+        self._last_call = 0.0
+        self._tls = threading.local()
+
+    def _session(self):
+        s = getattr(self._tls, "session", None)
+        if s is None:
+            s = self._requests.Session()
+            self._tls.session = s
+        return s
+
+    def _ensure_token(self, force: bool = False) -> str:
+        with self._tok_lock:
+            now = time.time()
+            if not force and self._token and now < self._token_exp - 120:
+                return self._token
+            r = self._requests.post(
+                self.oauth_url,
+                data={
+                    "grant_type": "client_credentials",
+                    "client_id": self.client_id,
+                    "client_secret": self.client_secret,
+                    "scope": "openid",
+                },
+                timeout=20,
+            )
+            r.raise_for_status()
+            data = r.json()
+            self._token = data["access_token"]
+            self._token_exp = now + float(data.get("expires_in", 3600))
+            return self._token
+
+    def _throttle(self) -> None:
+        with self._rate_lock:
+            now = time.monotonic()
+            wait = self._min_interval - (now - self._last_call)
+            if wait > 0:
+                time.sleep(wait)
+            self._last_call = time.monotonic()
+
+    def count_decisions(
+        self,
+        query: str,
+        *,
+        date_start: str = "2020-01-01",
+        jurisdictions: list[str] | None = None,
+    ) -> int:
+        jurs = jurisdictions or JUDILIBRE_JURISDICTIONS
+        for attempt in range(5):
+            token = self._ensure_token(force=(attempt > 0))
+            self._throttle()
+            try:
+                r = self._session().get(
+                    f"{self.api_base}/search",
+                    headers={"Authorization": f"Bearer {token}"},
+                    params={
+                        "query": query,
+                        "operator": "and",
+                        "exact": "true",
+                        "jurisdiction": jurs,
+                        "date_start": date_start,
+                        "page_size": 1,
+                    },
+                    timeout=25,
+                )
+            except Exception:
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            if r.status_code == 200:
+                return int(r.json().get("total", 0))
+            if r.status_code == 401:
+                self._ensure_token(force=True)
+                continue
+            if r.status_code in (429, 500, 502, 503, 504):
+                time.sleep(min(10.0, 1.5 * (2 ** attempt)))
+                continue
+            # 400 (ex. syntaxe particulière sur un numéro atypique) : 0 sans bloquer le lot
+            return 0
+        return 0
+
+
+def enrich_with_judilibre(
+    *,
     db_path: Path = DEFAULT_DB,
+    cache_path: Path = DEFAULT_JUDILIBRE_CACHE,
+    code_slugs: list[str] | None = None,
+    date_start: str = "2020-01-01",
+    workers: int = 8,
+    max_rps: float = 12.0,
+    only_classified: bool = True,
+) -> dict:
+    """
+    Interroge l'API Judilibre (CC + CA + TJ + TCom) pour les sections de la base SQLite
+    non encore présentes dans `db/judilibre_sections_cache.json` (100 % incrémental & reprenable).
+    """
+    if cache_path.exists():
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    else:
+        cache = {"meta": {}, "sections": {}}
+    sec_cache: dict[str, dict] = cache.setdefault("sections", {})
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        if only_classified:
+            sql = (
+                "SELECT DISTINCT s.section_id, s.code_slug, s.code_titre, s.payload_text "
+                "FROM sections s JOIN classifications c ON c.section_id = s.section_id "
+                "WHERE c.json_ok = 1 AND s.is_empty_shell = 0"
+            )
+        else:
+            sql = "SELECT section_id, code_slug, code_titre, payload_text FROM sections WHERE is_empty_shell = 0"
+        params: list[str] = []
+        if code_slugs:
+            placeholders = ",".join("?" for _ in code_slugs)
+            sql += f" AND s.code_slug IN ({placeholders})"
+            params.extend(code_slugs)
+        rows = [dict(r) for r in conn.execute(sql, params).fetchall()]
+    finally:
+        conn.close()
+
+    todo = [r for r in rows if r["section_id"] not in sec_cache]
+    print(
+        f"[Judilibre] {len(rows):,} sections cibles | {len(rows) - len(todo):,} en cache | {len(todo):,} à interroger (depuis {date_start})",
+        flush=True,
+    )
+    if not todo:
+        return {"queried": 0, "cached": len(sec_cache), "with_hits": sum(1 for v in sec_cache.values() if v.get("total", 0) > 0)}
+
+    client = JudilibreClient(max_rps=max_rps)
+    lock = threading.Lock()
+    done_n = 0
+    hits_n = 0
+
+    def work(row: dict) -> tuple[str, dict]:
+        arts = extract_section_article_nums(row["payload_text"])
+        queries = build_judilibre_queries(row["code_titre"], arts)
+        total = 0
+        for q in queries:
+            total += client.count_decisions(q, date_start=date_start)
+        return row["section_id"], {
+            "code_slug": row["code_slug"],
+            "total": total,
+            "date_start": date_start,
+            "nb_articles_queried": len(arts),
+        }
+
+    def save_checkpoint() -> None:
+        cache["meta"] = {
+            "env": client.env,
+            "jurisdictions": JUDILIBRE_JURISDICTIONS,
+            "date_start": date_start,
+            "sections_cached": len(sec_cache),
+            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache, separators=(",", ":")), encoding="utf-8")
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(work, r) for r in todo]
+        for fut in as_completed(futs):
+            sid, entry = fut.result()
+            with lock:
+                sec_cache[sid] = entry
+                done_n += 1
+                if entry["total"] > 0:
+                    hits_n += 1
+                if done_n % 250 == 0 or done_n == len(todo):
+                    save_checkpoint()
+                    print(
+                        f"  [Judilibre] {done_n:,}/{len(todo):,} sections traitées ({hits_n:,} avec décisions)",
+                        flush=True,
+                    )
+
+    return {"queried": done_n, "cached": len(sec_cache), "with_hits": hits_n}
+
+
+def apply_jurisprudence_to_db(
+    articles_index: dict | None,
+    juri_index: dict | None,
+    db_path: Path = DEFAULT_DB,
+    *,
+    judilibre_cache: dict | None = None,
 ) -> int:
     if not db_path.exists():
         return 0
@@ -557,7 +837,30 @@ def apply_jurisprudence_to_db(
                 conn.execute(f"ALTER TABLE sections ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
 
         known_sids = {r[0] for r in conn.execute("SELECT section_id FROM sections").fetchall()}
-        stats = aggregate_to_sections(articles_index, juri_index, known_section_ids=known_sids)
+        stats: dict[str, dict[str, int]] = {}
+        if articles_index and juri_index:
+            stats = aggregate_to_sections(articles_index, juri_index, known_section_ids=known_sids)
+
+        # Fusionner le cache Judilibre (CC + CA + TJ + TCom) sur le volet judiciaire
+        if judilibre_cache:
+            for sid, jentry in judilibre_cache.get("sections", {}).items():
+                if sid not in known_sids:
+                    continue
+                jtot = int(jentry.get("total") or 0)
+                st = stats.setdefault(
+                    sid,
+                    {
+                        "juri_decisions_total": 0,
+                        "juri_admin_count": 0,
+                        "juri_judiciaire_count": 0,
+                        "juri_constit_count": 0,
+                    },
+                )
+                # Judilibre (1,74M décisions CC/CA/TJ/TCom depuis 2020) complète et surclasse DILA CASS
+                st["juri_judiciaire_count"] = max(st["juri_judiciaire_count"], jtot)
+                st["juri_decisions_total"] = (
+                    st["juri_admin_count"] + st["juri_judiciaire_count"] + st["juri_constit_count"]
+                )
 
         # Réinitialiser à 0 avant réinjection pour idempotence propre
         conn.execute(
@@ -566,7 +869,7 @@ def apply_jurisprudence_to_db(
         )
         updated = 0
         for sid, st in stats.items():
-            if sid not in known_sids:
+            if sid not in known_sids or st["juri_decisions_total"] <= 0:
                 continue
             cur = conn.execute(
                 "UPDATE sections SET juri_decisions_total=?, juri_admin_count=?, "
@@ -693,22 +996,46 @@ def run_build_index(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Audit jurisprudentiel Open Data (CE/CAA + Cassation + Conseil constitutionnel)."
+        description="Audit jurisprudentiel Open Data (CE/CAA + Judilibre/Cassation + Conseil constitutionnel)."
     )
     parser.add_argument("--legi-tar", type=Path, default=None, help="Archive Freemium_legi_global_*.tar.gz")
     parser.add_argument("--articles-index", type=Path, default=DEFAULT_ARTICLES_INDEX)
     parser.add_argument("--opendata-dir", type=Path, default=DEFAULT_OPENDATA_DIR)
     parser.add_argument("--save-index", type=Path, default=DEFAULT_JURI_INDEX)
-    parser.add_argument("--apply-only", action="store_true", help="Réinjecter l'index JSON existant dans SQLite (<1s)")
+    parser.add_argument("--judilibre", action="store_true", help="Interroger l'API Judilibre (PISTE) pour enrichir le volet judiciaire (CC/CA/TJ/TCom)")
+    parser.add_argument("--judilibre-cache", type=Path, default=DEFAULT_JUDILIBRE_CACHE)
+    parser.add_argument("--judilibre-since", type=str, default="2020-01-01", help="Date minimale Judilibre (YYYY-MM-DD)")
+    parser.add_argument("--judilibre-workers", type=int, default=8)
+    parser.add_argument("--judilibre-rps", type=float, default=12.0)
+    parser.add_argument("--codes", nargs="*", default=None, help="Limiter --judilibre à certains code_slug")
+    parser.add_argument("--apply-only", action="store_true", help="Réinjecter les caches JSON existants dans SQLite (<1s)")
     parser.add_argument("--cass-min-year", type=int, default=2015)
     parser.add_argument("--constit-min-year", type=int, default=2010)
     parser.add_argument("--update-db", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.judilibre:
+        enrich_with_judilibre(
+            db_path=DEFAULT_DB,
+            cache_path=args.judilibre_cache,
+            code_slugs=args.codes,
+            date_start=args.judilibre_since,
+            workers=args.judilibre_workers,
+            max_rps=args.judilibre_rps,
+        )
+        if args.update_db:
+            arts_idx = json.loads(args.articles_index.read_text(encoding="utf-8")) if args.articles_index.exists() else None
+            juri_idx = json.loads(args.save_index.read_text(encoding="utf-8")) if args.save_index.exists() else None
+            judi_cache = json.loads(args.judilibre_cache.read_text(encoding="utf-8")) if args.judilibre_cache.exists() else None
+            n = apply_jurisprudence_to_db(arts_idx, juri_idx, db_path=DEFAULT_DB, judilibre_cache=judi_cache)
+            print(f"Base SQLite mise à jour (Open Data + Judilibre) : {n:,} sections enrichies.")
+        return 0
+
     if args.apply_only:
-        arts_idx = json.loads(args.articles_index.read_text(encoding="utf-8"))
-        juri_idx = json.loads(args.save_index.read_text(encoding="utf-8"))
-        n = apply_jurisprudence_to_db(arts_idx, juri_idx, db_path=DEFAULT_DB)
+        arts_idx = json.loads(args.articles_index.read_text(encoding="utf-8")) if args.articles_index.exists() else None
+        juri_idx = json.loads(args.save_index.read_text(encoding="utf-8")) if args.save_index.exists() else None
+        judi_cache = json.loads(args.judilibre_cache.read_text(encoding="utf-8")) if args.judilibre_cache.exists() else None
+        n = apply_jurisprudence_to_db(arts_idx, juri_idx, db_path=DEFAULT_DB, judilibre_cache=judi_cache)
         print(f"Base SQLite mise à jour depuis cache : {n:,} sections enrichies.")
         return 0
 

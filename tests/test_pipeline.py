@@ -379,6 +379,16 @@ class TestLegiMileiV2(unittest.TestCase):
         )
         self.assertEqual(lien_hits, {("code_commerce", "L442-1"), ("code_impots", "209")})
 
+        # Vérifie l'extraction d'articles et la construction de requêtes exactes Judilibre
+        arts = audit_jurisprudence.extract_section_article_nums(
+            "Article L442-1 (en vigueur depuis 2020-01-01)\nTexte.\nArticle L442-2 (en vigueur)\nTexte.\nArticle Annexe 1-3 (en vigueur)\n"
+        )
+        self.assertEqual(arts, ["L. 442-1", "L. 442-2"])
+        qs = audit_jurisprudence.build_judilibre_queries("Code de commerce", arts)
+        self.assertEqual(qs, ['("L. 442-1" | "L. 442-2") + "Code de commerce"'])
+        qs_cgi = audit_jurisprudence.build_judilibre_queries("Code général des impôts", ["209"])
+        self.assertEqual(qs_cgi, ['("article 209" | "articles 209") + ("code général des impôts" | "CGI")'])
+
 
 if __name__ == "__main__":
     unittest.main()

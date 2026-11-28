@@ -273,7 +273,7 @@ function render() {{
         ${{r.keys.length ? ' · <b>Articles clés :</b> ' + r.keys.map(esc).join(', ') : ''}}
         ${{r.base_l.length ? ' · <b>Base législative L. liée :</b> ' + r.base_l.slice(0, 6).map(esc).join(', ') : ''}}
         ${{r.cit_ext > 0 ? ' · <b style="color:#b45309">Citations externes LEGI :</b> ' + r.cit_ext + ' (max ' + r.cit_ext_max + '/art., internes ' + r.cit_int + ')' : ''}}
-        ${{r.juri > 0 ? ' · <b style="color:#6d28d9">Jurisprudence Open Data :</b> ' + r.juri + ' (CE/CAA ' + r.juri_adm + ' · Cass. ' + r.juri_jud + ' · CC ' + r.juri_cc + ')' : ''}}
+        ${{r.juri > 0 ? ' · <b style="color:#6d28d9">Jurisprudence Open Data :</b> ' + r.juri.toLocaleString('fr-FR') + ' (CE/CAA ' + r.juri_adm.toLocaleString('fr-FR') + ' · Judic. ' + r.juri_jud.toLocaleString('fr-FR') + ' · CC ' + r.juri_cc + ')' : ''}}
       </div>
       <div style="margin-top:6px">${{r.flags.map(f => `<span class="tag">${{esc(f)}}</span>`).join('')}}</div>
     </div>

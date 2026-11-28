@@ -78,8 +78,9 @@ python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
 # Audit de centralité LEGI (graphe de citations externes — contribution @Morateur)
 python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.tar.gz --save-index db/legi_centrality_index.json --update-db
 
-# Audit jurisprudentiel Open Data (CE/CAA + Cour de cassation + Conseil constitutionnel)
+# Audit jurisprudentiel Open Data (CE/CAA + Cour de cassation + Conseil constitutionnel) + API Judilibre (PISTE)
 python scripts/audit_jurisprudence.py --legi-tar extracted/Freemium_legi_global_*.tar.gz --update-db
+python scripts/audit_jurisprudence.py --judilibre --update-db
 ```
 
 ---
@@ -88,7 +89,7 @@ python scripts/audit_jurisprudence.py --legi-tar extracted/Freemium_legi_global_
 
 - **Audit constitutionnel V3.1** (distinction art. 21 vs art. 34/37 : décrets d'application vs décrets autonomes) et script de vérification indépendant [`scripts/audit_coherence.py`](scripts/audit_coherence.py).
 - **Audit de centralité juridique LEGI** ([`scripts/audit_centralite_legi.py`](scripts/audit_centralite_legi.py), contribution originale de [@Morateur](https://github.com/Morateur/legi-milei-V3)) : mesure les **citations externes** (`CITATION`, `CODIFICATION`, `APPLICATION`) sur l'ensemble des codes et lois non codifiées en vigueur afin de repérer les risques de renvois cassés en cascade lors d'une abrogation.
-- **Audit jurisprudentiel Open Data** ([`scripts/audit_jurisprudence.py`](scripts/audit_jurisprudence.py)) : croise chaque section active avec les décisions en accès libre de la **Justice administrative** (`opendata.justice-administrative.fr` — CE & CAA), de la **Cour de cassation** (DILA `CASS`) et du **Conseil constitutionnel** (DILA `CONSTIT` — DC/QPC), afin de mesurer la contentiosité réelle, repérer les verrous QPC et distinguer le « droit vivant » du « droit mort ».
+- **Audit jurisprudentiel Open Data & Judilibre** ([`scripts/audit_jurisprudence.py`](scripts/audit_jurisprudence.py)) : croise chaque section active avec les décisions en accès libre de la **Justice administrative** (`opendata.justice-administrative.fr` — CE & CAA), de l'**ordre judiciaire** (**API Judilibre / PISTE** — Cour de cassation, Cours d'appel, TJ et Tribunaux de commerce depuis 2020 + DILA `CASS`) et du **Conseil constitutionnel** (DILA `CONSTIT` — DC/QPC), afin de mesurer la contentiosité réelle, repérer les verrous QPC et distinguer le « droit vivant » du « droit mort ».
 
 ---
 
