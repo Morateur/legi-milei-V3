@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-27 13:04:45",
+  "updated_at": "2026-11-28 14:32:01",
   "codes_count": 1,
   "sections_count": 1270,
   "articles_count": 7231,
@@ -10,9 +10,10 @@
     "INDISPENSABLE": 118
   },
   "vehicles": {
-    "DECRET_CE": 560,
-    "DECRET_SIMPLE": 229,
+    "DECRET_APPLICATION_ALLEGEMENT": 594,
+    "LOI_PUIS_DECRET": 168,
     "NEGOCIATION_UE": 21,
+    "DECRET_AUTONOME": 27,
     "AUCUN": 101,
     "LOI_ORDINAIRE": 359
   },
@@ -43,9 +44,12 @@
       "pct_indispensable": 9.29,
       "pct_facultatif": 79.06,
       "pct_a_supprimer": 11.65,
-      "decret_sections": 789,
-      "pct_decret": 62.13,
       "loi_sections": 359,
+      "loi_puis_decret_sections": 168,
+      "decret_allegement_sections": 594,
+      "decret_autonome_sections": 27,
+      "pct_loi_requise": 41.5,
+      "pct_decret_autonome": 2.13,
       "ue_sections": 21,
       "v1_agreement_pct": 45.2,
       "cost_usd": 10.2276

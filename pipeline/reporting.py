@@ -41,6 +41,7 @@ def export_csv(out_path: Path | None = None, *, code_slug: str | None = None, db
         "score_substituabilite",
         "drapeaux_json",
         "articles_cles_json",
+        "base_legislative_json",
         "alternative",
         "justification",
         "tokens_in",
@@ -89,6 +90,7 @@ def build_html_dashboard(
             "s_su": r["score_substituabilite"],
             "flags": json.loads(r["drapeaux_json"] or "[]"),
             "keys": json.loads(r["articles_cles_json"] or "[]"),
+            "base_l": json.loads(r.get("base_legislative_json") or "[]"),
             "alt": r["alternative"],
             "just": r["justification"],
         })
@@ -152,9 +154,10 @@ def build_html_dashboard(
     </select>
     <select id="fVeh">
       <option value="">Tous véhicules juridiques</option>
-      <option value="DECRET_SIMPLE">Décret simple (immédiat)</option>
-      <option value="DECRET_CE">Décret en Conseil d'État</option>
-      <option value="LOI_ORDINAIRE">Loi ordinaire</option>
+      <option value="DECRET_AUTONOME">Décret autonome / texte caduc (exécutif seul)</option>
+      <option value="DECRET_APPLICATION_ALLEGEMENT">Décret d'application — allègement à loi constante</option>
+      <option value="LOI_PUIS_DECRET">Loi puis Décret (abroger l'article L. d'abord)</option>
+      <option value="LOI_ORDINAIRE">Loi ordinaire (art. 34 Const.)</option>
       <option value="LOI_ORGANIQUE">Loi organique</option>
       <option value="NEGOCIATION_UE">Négociation UE</option>
       <option value="REVISION_CONSTITUTIONNELLE">Révision constitutionnelle</option>
@@ -199,13 +202,17 @@ function renderKpis(rows) {{
   const cI = rows.filter(r => r.cat === 'INDISPENSABLE').length;
   const cF = rows.filter(r => r.cat === 'FACULTATIF').length;
   const cS = rows.filter(r => r.cat === 'A_SUPPRIMER').length;
-  const dec = rows.filter(r => r.veh === 'DECRET_SIMPLE' || r.veh === 'DECRET_CE').length;
+  const loi = rows.filter(r => r.veh === 'LOI_ORDINAIRE' || r.veh === 'LOI_ORGANIQUE' || r.veh === 'LOI_PUIS_DECRET').length;
+  const allg = rows.filter(r => r.veh === 'DECRET_APPLICATION_ALLEGEMENT').length;
+  const auto = rows.filter(r => r.veh === 'DECRET_AUTONOME').length;
   document.getElementById('kpis').innerHTML = `
     <div class="kpi"><div class="lbl">Sections filtrées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
     <div class="kpi"><div class="lbl">À supprimer</div><div class="val" style="color:var(--red)">${{cS}} (${{(cS*100/n).toFixed(1)}}%)</div></div>
     <div class="kpi"><div class="lbl">Facultatif</div><div class="val" style="color:var(--amber)">${{cF}} (${{(cF*100/n).toFixed(1)}}%)</div></div>
     <div class="kpi"><div class="lbl">Indispensable</div><div class="val" style="color:var(--green)">${{cI}} (${{(cI*100/n).toFixed(1)}}%)</div></div>
-    <div class="kpi"><div class="lbl">Modifiable par décret</div><div class="val" style="color:var(--blue)">${{dec}} (${{(dec*100/n).toFixed(1)}}%)</div></div>
+    <div class="kpi"><div class="lbl">Loi requise (L. / Loi→Décret)</div><div class="val" style="color:var(--blue)">${{loi}} (${{(loi*100/n).toFixed(1)}}%)</div></div>
+    <div class="kpi"><div class="lbl">Allègement décret (loi const.)</div><div class="val">${{allg}} (${{(allg*100/n).toFixed(1)}}%)</div></div>
+    <div class="kpi"><div class="lbl">Décret autonome / caduc seul</div><div class="val" style="color:#0f766e">${{auto}} (${{(auto*100/n).toFixed(1)}}%)</div></div>
   `;
 }}
 
@@ -235,6 +242,7 @@ function render() {{
         <b>Scores (1-5) :</b> Ordre public=${{r.s_op}} · Bureaucratie=${{r.s_bu}} · Substituabilité=${{r.s_su}}
         · <b>Alternative :</b> ${{esc(r.alt)}}
         ${{r.keys.length ? ' · <b>Articles clés :</b> ' + r.keys.map(esc).join(', ') : ''}}
+        ${{r.base_l.length ? ' · <b>Base législative L. liée :</b> ' + r.base_l.slice(0, 6).map(esc).join(', ') : ''}}
       </div>
       <div style="margin-top:6px">${{r.flags.map(f => `<span class="tag">${{esc(f)}}</span>`).join('')}}</div>
     </div>
@@ -329,7 +337,8 @@ def build_pdf_report(code_slug: str, *, out_path: Path | None = None, db_path: P
         f"<span style='color:#15803d'><b>INDISPENSABLE : {n_i} ({n_i*100/n_total:.1f}%)</b></span> · "
         f"<span style='color:#b45309'><b>FACULTATIF : {n_f} ({n_f*100/n_total:.1f}%)</b></span> · "
         f"<span style='color:#b91c1c'><b>À SUPPRIMER : {n_s} ({n_s*100/n_total:.1f}%)</b></span></div>",
-        "<h2>Répartition par véhicule juridique (art. 34 / 37 Constitution)</h2>",
+        "<h2>Répartition par véhicule juridique (art. 21, 34 et 37 Constitution)</h2>",
+        "<p class='meta'>Distinction entre loi requise (LOI_ORDINAIRE, LOI_PUIS_DECRET pour abroger un décret d'application), allègement réglementaire à loi constante (DECRET_APPLICATION_ALLEGEMENT) et règlement autonome / texte caduc (DECRET_AUTONOME).</p>",
         "<table><tr><th>Véhicule juridique</th><th>Sections</th><th>Part</th></tr>",
     ]
     for veh, cnt in vehicles.most_common():

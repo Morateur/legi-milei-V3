@@ -7,25 +7,32 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 ---
 
-## Résultats actuels (mise à jour : 2026-11-27)
+## Résultats actuels (mise à jour : 2026-11-28)
 
 | Métrique | Valeur |
 |---|---|
-| **Codes analysés (v2)** | **1** (enrichissement progressif code par code) |
+| **Codes analysés (V3)** | **1** (enrichissement progressif code par code) |
 | **Sections actives analysées** | **1,270** |
 | **Articles en vigueur couverts** | **7,231** |
 | **🟢 INDISPENSABLE** | **118** (9.3 %) |
 | **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **1,004** (79.1 %) |
 | **🔴 À SUPPRIMER** *(abrogation sèche)* | **148** (11.7 %) |
-| **Modifiable par décret (sans vote du Parlement)** | **789** (62.1 %) |
-| **Relevant de la Loi (art. 34 Const.)** | **359** (28.3 %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **527** (41.5 %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **594** (46.8 %) |
+| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **27** (2.1 %) |
+| **Négociation UE requise (`NEGOCIATION_UE`)** | **21** (1.7 %) |
 | **Coût API cumulé (Batch -50 % + Cache)** | **$10.23** |
+
+> **Précision constitutionnelle (audit V3.1 — art. 21 vs art. 34 / 37)** : la quasi-totalité des dispositions réglementaires (`R.`, `D.`, `A.`) d'un code sont des **décrets/arrêtés d'application** d'articles législatifs `L.`. Abroger sèchement un décret d'application sans abroger l'article `L.` parent **ne supprime pas la norme** et crée une insécurité juridique majeure. Le pipeline croise désormais chaque section réglementaire avec les articles `L.` actifs du snapshot LEGI afin de distinguer :
+> - `LOI_PUIS_DECRET` : suppression de fond impossible par décret seul (abroger la loi `L.` d'abord, puis le décret par coordination) ;
+> - `DECRET_APPLICATION_ALLEGEMENT` : simple allègement des modalités pratiques (formulaires, délais, dématérialisation) à loi constante ;
+> - `DECRET_AUTONOME` : seuls textes réellement abrogeables par l'exécutif seul (art. 37 Const. ou dispositions transitoires caduques sans portée normative).
 
 ### Détail par code
 
-| Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Modif. par décret | Rapport PDF |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **62.1 %** | [PDF](analyses/code_commerce_v2.pdf) |
+| Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **41.5 %** | 594 | 27 | [PDF](analyses/code_commerce_v2.pdf) |
 
 ### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
 
@@ -38,7 +45,7 @@ Sur les **1,193 sections communes** :
 
 ## Explorer les résultats
 
-- **Explorateur interactif en ligne (GitHub Pages)** : **[anonyme2704.github.io/legi-milei-V3](https://anonyme2704.github.io/legi-milei-V3/)** (source : [`docs/index.html`](docs/index.html)) — filtrage instantané par code, catégorie, véhicule juridique (`DECRET_SIMPLE`, `DECRET_CE`, `LOI_ORDINAIRE`, `NEGOCIATION_UE`), action recommandée, drapeaux (`SURTRANSPOSITION_UE`, `RENTE_CORPORATISTE`, `REGALIEN`, `UE`, `CONST`…), et recherche plein texte.
+- **Explorateur interactif en ligne (GitHub Pages)** : **[anonyme2704.github.io/legi-milei-V3](https://anonyme2704.github.io/legi-milei-V3/)** (source : [`docs/index.html`](docs/index.html)) — filtrage instantané par code, catégorie, véhicule juridique (`LOI_ORDINAIRE`, `LOI_PUIS_DECRET`, `DECRET_APPLICATION_ALLEGEMENT`, `DECRET_AUTONOME`, `NEGOCIATION_UE`), base législative `L.` liée, action recommandée, drapeaux (`SURTRANSPOSITION_UE`, `RENTE_CORPORATISTE`, `DECRET_APPLICATION`, `REGALIEN`, `UE`, `CONST`…), et recherche plein texte.
 - **Données brutes** : [`data/classifications_v2.csv`](data/classifications_v2.csv), [`data/summary_v2.csv`](data/summary_v2.csv), [`data/stats_v2.json`](data/stats_v2.json).
 - **Rapports PDF par code** : dossier [`analyses/`](analyses/).
 - **Méthodologie complète v2** : [`methodology/grille_milei_v2.md`](methodology/grille_milei_v2.md).

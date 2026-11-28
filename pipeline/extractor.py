@@ -112,6 +112,146 @@ def detect_dominant_nature(articles: list[Article], path_hint: str = "") -> str:
     return f"Mixte ({summary})"
 
 
+_L_REF_RE = re.compile(r"\bL\.?\s*(\d{3,4}-\d[\w-]*)", re.IGNORECASE)
+_ANNEX_REF_RE = re.compile(r"ANNEXE\s+AUX?\s+ARTICLES?\s+([RDA]\.?\s*\d{3,4}-\d[\w-]*)", re.IGNORECASE)
+_L_INDEX_CACHE: dict[str, tuple[set[str], set[str]]] = {}
+
+
+def index_active_l_articles(
+    code_legitext_id: str,
+    *,
+    extracted_root: Path | None = None,
+) -> tuple[set[str], set[str]]:
+    """
+    Indexe tous les articles législatifs (L./LO.) en vigueur d'un code LEGI.
+    Retourne (stems_exacts ex: {'123-1'}, chapitres ex: {'123'}).
+    """
+    cache_key = f"{extracted_root or get_extracted_root()}::{code_legitext_id}"
+    if cache_key in _L_INDEX_CACHE:
+        return _L_INDEX_CACHE[cache_key]
+
+    art_dir = _legitext_folder(code_legitext_id, extracted_root) / "article"
+    stems: set[str] = set()
+    chapters: set[str] = set()
+    if art_dir.exists():
+        for p in art_dir.rglob("LEGIARTI*.xml"):
+            txt = p.read_text(encoding="utf-8", errors="ignore")
+            em = ETAT_RE.search(txt)
+            if not em or em.group(1).strip().upper() != "VIGUEUR":
+                continue
+            nm = NUM_RE.search(txt)
+            if not nm:
+                continue
+            clean = re.sub(r"\s+", "", nm.group(1).strip().upper())
+            if clean.startswith("LO"):
+                stem = re.sub(r"^L\.?O\.?", "", clean)
+            elif clean.startswith("L"):
+                stem = re.sub(r"^L\.?", "", clean)
+            else:
+                continue
+            if stem:
+                stems.add(stem)
+                m = re.match(r"(\d+)", stem)
+                if m:
+                    chapters.add(m.group(1))
+    _L_INDEX_CACHE[cache_key] = (stems, chapters)
+    return stems, chapters
+
+
+def detect_statutory_dependency(
+    *,
+    code_legitext_id: str,
+    title: str,
+    path: str,
+    payload_text: str,
+    article_nums: list[str] | None = None,
+    nature_dominante: str = "",
+    extracted_root: Path | None = None,
+) -> dict:
+    """
+    Détermine si une section réglementaire (R./D./A.) est un règlement d'application
+    adossé à une base législative L. active (art. 21 Const.) ou potentiellement autonome (art. 37).
+    """
+    is_reg = (
+        "Réglementaire" in nature_dominante
+        or "réglementaire" in path.lower()
+        or "reglementaire" in path.lower()
+        or "arrêté" in path.lower()
+        or "annexe" in title.lower()
+    )
+    if not is_reg:
+        return {
+            "is_regulatory": False,
+            "is_implementing_decree": False,
+            "linked_l_articles": [],
+            "linked_l_chapters": [],
+            "summary": "Disposition législative (L.)",
+        }
+
+    stems, chapters = index_active_l_articles(code_legitext_id, extracted_root=extracted_root)
+    explicit_l: list[str] = []
+    seen_l: set[str] = set()
+    for m in _L_REF_RE.finditer(payload_text or ""):
+        ref = f"L. {m.group(1)}"
+        if ref not in seen_l:
+            seen_l.add(ref)
+            explicit_l.append(ref)
+
+    nums = list(article_nums or [])
+    if not nums:
+        nums = re.findall(r"^Article\s+([A-Z]\.?\s*\d[\w-]*)", payload_text or "", re.MULTILINE)
+    # Cas des annexes ("ANNEXE À L'ARTICLE A. 123-61-1")
+    for am in _ANNEX_REF_RE.finditer(f"{title} {path}"):
+        nums.append(am.group(1))
+
+    mirror_l: list[str] = []
+    chap_l: set[str] = set()
+    for an in nums:
+        clean = re.sub(r"\s+", "", an.upper())
+        stem = re.sub(r"^[RDA]\.?", "", clean)
+        if stem in stems:
+            ref = f"L. {stem}"
+            if ref not in seen_l:
+                seen_l.add(ref)
+                mirror_l.append(ref)
+        mc = re.match(r"(\d+)", stem)
+        if mc:
+            ch = mc.group(1)
+            if ch in chapters:
+                chap_l.add(f"L. {ch}-*")
+            # Adaptations Outre-mer (ex. R. 961-1 -> Livre IX L. 9xx ou Livre I L. 1xx)
+            if len(ch) == 3 and ch.startswith("9"):
+                if ch in chapters or ("9" + ch[1:]) in chapters:
+                    chap_l.add(f"L. {ch}-*")
+                # Livre IX adapte les livres I à VIII (ex. R. 961 = livre I, R. 966 = livre VI)
+                chap_l.add(f"Livre IX (adaptation législative outre-mer, art. L. 9xx)")
+
+    linked_articles = (explicit_l + mirror_l)[:12]
+    linked_chapters = sorted(chap_l)[:6]
+    is_impl = bool(linked_articles or linked_chapters)
+
+    if is_impl:
+        refs_str = ", ".join(linked_articles[:6] or linked_chapters[:4])
+        summary = (
+            f"Règlement d'application (art. 21 Const.) lié à des articles L. actifs ({refs_str}). "
+            "Abrogation sèche impossible par décret seul : utiliser LOI_PUIS_DECRET si suppression de fond, "
+            "ou DECRET_APPLICATION_ALLEGEMENT si simple allègement de procédure à loi constante."
+        )
+    else:
+        summary = (
+            "Aucune base législative L. directe détectée dans le code — vérifier s'il s'agit d'un "
+            "règlement autonome (art. 37 Const.) ou d'un texte transitoire caduc (DECRET_AUTONOME)."
+        )
+
+    return {
+        "is_regulatory": True,
+        "is_implementing_decree": is_impl,
+        "linked_l_articles": linked_articles,
+        "linked_l_chapters": linked_chapters,
+        "summary": summary,
+    }
+
+
 @dataclass
 class Article:
     id: str

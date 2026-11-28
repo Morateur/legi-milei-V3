@@ -14,10 +14,11 @@ VALID_ACTIONS = (
 )
 VALID_VEHICLES = (
     "AUCUN",
-    "DECRET_SIMPLE",
-    "DECRET_CE",
     "LOI_ORDINAIRE",
     "LOI_ORGANIQUE",
+    "LOI_PUIS_DECRET",
+    "DECRET_APPLICATION_ALLEGEMENT",
+    "DECRET_AUTONOME",
     "NEGOCIATION_UE",
     "REVISION_CONSTITUTIONNELLE",
 )
@@ -29,7 +30,8 @@ VALID_FLAGS = (
     "PEN",
     "FISC",
     "OUTRE_MER",
-    "DECRET_POSSIBLE",
+    "DECRET_APPLICATION",
+    "DECRET_AUTONOME_POSSIBLE",
     "RENTE_CORPORATISTE",
 )
 
@@ -90,14 +92,16 @@ Pour rendre l'analyse directement actionnable, tu détermines :
   * FUSIONNER_DROIT_COMMUN : abroger le régime spécial et renvoyer au droit commun (Code civil, responsabilité civile, droit commun pénal/administratif).
   * ABROGER : suppression sèche sans texte de remplacement.
 
-- vehicule_juridique (selon les articles 34 et 37 de la Constitution et la nature L./R./D./A. des articles) :
-  * AUCUN (si action_recommandee = CONSERVER)
-  * DECRET_SIMPLE (articles D., A. ou organisation administrative pure — faisable immédiatement par le Gouvernement)
-  * DECRET_CE (articles R. — décret en Conseil d'État, sans vote parlementaire)
-  * LOI_ORDINAIRE (articles L. relevant de l'art. 34)
-  * LOI_ORGANIQUE (articles LO.)
-  * NEGOCIATION_UE (transposition contrainte d'une directive ou règlement UE)
-  * REVISION_CONSTITUTIONNELLE (principe constitutionnel ou bloc de constitutionnalité)
+- vehicule_juridique (RIGUEUR CONSTITUTIONNELLE — art. 21, 34 et 37 de la Constitution) :
+  ATTENTION CRITIQUE : la quasi-totalité des articles R., D. et A. d'un code sont des DÉCRETS/ARRÊTÉS D'APPLICATION (art. 21) d'un article L. Abroger sèchement un décret d'application sans abroger la loi parente L. NE SUPPRIME PAS la norme et crée une insécurité juridique grave !
+  * AUCUN : si action_recommandee = CONSERVER.
+  * LOI_ORDINAIRE : articles L. relevant de l'art. 34 de la Constitution.
+  * LOI_ORGANIQUE : articles LO.
+  * LOI_PUIS_DECRET : articles R./D./A. d'application d'un article L. que tu recommandes d'ABROGER ou FUSIONNER sur le fond -> il faut d'abord abroger/modifier la loi parente L., puis le décret par coordination.
+  * DECRET_APPLICATION_ALLEGEMENT : articles R./D./A. d'application d'une loi L. où tu recommandes uniquement un allègement des modalités pratiques (SIMPLIFIER_REDACTION : pièces, formulaires, délais) À LOI CONSTANTE, sans abroger l'obligation légale.
+  * DECRET_AUTONOME : UNIQUEMENT pour un règlement autonome (art. 37) ou une disposition réglementaire sans aucune base législative active (ex. mention transitoire expirée, renvoi mort sans portée normative, organisation interne pure).
+  * NEGOCIATION_UE : transposition contrainte d'une directive ou exécution d'un règlement UE.
+  * REVISION_CONSTITUTIONNELLE : principe constitutionnel ou bloc de constitutionnalité.
 
 - Sous-scores (entiers 1 à 5) :
   * necessite_ordre_public : 1 (nul) à 5 (vital pour l'État de droit ou la sécurité physique)
@@ -105,7 +109,7 @@ Pour rendre l'analyse directement actionnable, tu détermines :
   * substituabilite : 1 (aucun substitut privé/droit commun) à 5 (entièrement substituable par contrat, assurance ou droit commun)
 
 - Drapeaux normalisés (n'en lève que s'ils sont clairement étayés par le texte lu) :
-  REGALIEN, UE, SURTRANSPOSITION_UE, CONST, PEN, FISC, OUTRE_MER, DECRET_POSSIBLE, RENTE_CORPORATISTE.
+  REGALIEN, UE, SURTRANSPOSITION_UE, CONST, PEN, FISC, OUTRE_MER, DECRET_APPLICATION, DECRET_AUTONOME_POSSIBLE, RENTE_CORPORATISTE.
 
 =====================================================================
 4. CALIBRATION STRICTE DE `confiance` (0 À 100)
@@ -134,17 +138,17 @@ Exemple A — Code pénal, « Des atteintes volontaires à la vie » (Art. 221-1
   "justification": "La répression du meurtre et de l'assassinat (art. 221-1, 221-3) constitue le noyau dur irréductible du monopole étatique de la justice pénale et de la protection du droit à la vie. Aucun mécanisme civil ou contractuel ne peut se substituer à l'incrimination criminelle."
 }
 
-Exemple B — Code de l'artisanat, « Agrément préfectoral et commission départementale des métiers » (Art. R. 123-1 à R. 123-8, nature R.) :
+Exemple B — Code de l'artisanat, « Agrément préfectoral et commission départementale des métiers » (Art. R. 123-1 à R. 123-8, nature R., pris en application de L. 123-1) :
 {
   "categorie": "A_SUPPRIMER",
   "confiance": 92,
   "action_recommandee": "ABROGER",
-  "vehicule_juridique": "DECRET_CE",
+  "vehicule_juridique": "LOI_PUIS_DECRET",
   "scores": {"necessite_ordre_public": 1, "fardeau_bureaucratique": 5, "substituabilite": 5},
-  "drapeaux": ["DECRET_POSSIBLE", "RENTE_CORPORATISTE"],
+  "drapeaux": ["DECRET_APPLICATION", "RENTE_CORPORATISTE"],
   "articles_cles": ["R. 123-1", "R. 123-4"],
   "alternative": "liberté d'entreprendre + responsabilité civile et droit commun de la consommation",
-  "justification": "Les articles R. 123-1 à R. 123-8 subordonnent l'exercice d'une activité artisanale courante à un agrément préalable et à l'avis d'une commission corporative. Ce filtrage ex ante crée une barrière à l'entrée et des délais coûteux sans prévenir de risque grave non couvert par la responsabilité civile. S'agissant d'articles R., l'abrogation est réalisable par décret en Conseil d'État."
+  "justification": "Les articles R. 123-1 à R. 123-8 organisent un agrément préalable et une commission corporative créant une barrière à l'entrée sans réduction démontrée de risque. Mais s'agissant d'un décret d'application de L. 123-1, l'abroger seul laisserait l'exigence légale en vigueur dans le flou : il faut abroger d'abord L. 123-1 par la loi, puis ce décret par coordination."
 }
 
 Exemple C — Code civil, « Des actes de mariage : formalités de publication et dossiers » (Art. 63 à 75, nature L.) :
@@ -288,15 +292,18 @@ def build_user_prompt(
     nature_dominante: str,
     payload: str,
     truncated: bool,
+    base_legislative: str = "",
 ) -> str:
     trunc_note = " [SECTION TRONQUÉE — échantillon stratifié]" if truncated else ""
+    base_line = f"- Base législative détectée (LEGI) : {base_legislative}\n" if base_legislative else ""
     return (
         f"Section à analyser{trunc_note} :\n"
         f"- Code : {code_titre}\n"
         f"- Chemin : {breadcrumb}\n"
         f"- Identifiant : {section_id}\n"
         f"- Nombre d'articles en vigueur : {nb_articles}\n"
-        f"- Nature dominante des articles : {nature_dominante}\n\n"
+        f"- Nature dominante des articles : {nature_dominante}\n"
+        f"{base_line}\n"
         f"Texte des articles :\n"
         f"{payload}\n\n"
         "Rends UNE SEULE décision JSON conforme au schéma."

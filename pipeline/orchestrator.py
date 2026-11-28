@@ -24,6 +24,7 @@ from .config import (
 from .extractor import (
     build_section_payload,
     detect_dominant_nature,
+    detect_statutory_dependency,
     estimate_tokens,
     load_section,
 )
@@ -83,6 +84,15 @@ def prepare_items_for_slugs(
 
             payload, truncated = build_section_payload(sec)
             nature = detect_dominant_nature(sec.articles, row["path"])
+            dep = detect_statutory_dependency(
+                code_legitext_id=cfg["legitext_id"],
+                title=row["title"],
+                path=row["path"],
+                payload_text=payload,
+                article_nums=[a.num for a in sec.articles],
+                nature_dominante=nature,
+                extracted_root=extracted_root,
+            )
             user_prompt = build_user_prompt(
                 code_titre=cfg["titre"],
                 breadcrumb=row["path"],
@@ -91,6 +101,7 @@ def prepare_items_for_slugs(
                 nature_dominante=nature,
                 payload=payload,
                 truncated=truncated,
+                base_legislative=dep["summary"],
             )
             est_in_tok = estimate_tokens(user_prompt)
 
@@ -108,6 +119,7 @@ def prepare_items_for_slugs(
                 payload_text=payload,
                 payload_truncated=truncated,
                 payload_tokens_est=est_in_tok,
+                base_legislative=dep["linked_l_articles"] or dep["linked_l_chapters"],
                 db_path=db_path,
             )
 

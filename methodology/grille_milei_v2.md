@@ -36,14 +36,18 @@ L'analyse des 42 243 décisions de la v1 (Mistral Small 4) a révélé quatre fa
 - `FUSIONNER_DROIT_COMMUN` : supprimer le régime spécial et absorber dans le droit commun (Code civil, droit commun des contrats, responsabilité civile, procédure générale).
 - `ABROGER` : suppression sèche sans texte de remplacement.
 
-### 2. Véhicule juridique requis (`vehicule_juridique`)
-- `AUCUN` (si `CONSERVER`)
-- `DECRET_SIMPLE` (articles `D.` ou `A.`, ou mesures d'organisation administrative)
-- `DECRET_CE` (articles `R.` — décret en Conseil d'État)
-- `LOI_ORDINAIRE` (articles `L.` relevant de l'art. 34 de la Constitution)
-- `LOI_ORGANIQUE` (articles `LO.`)
-- `NEGOCIATION_UE` (transposition d'une directive ou exécution d'un règlement UE sans marge nationale)
-- `REVISION_CONSTITUTIONNELLE` (principe à valeur constitutionnelle ou bloc de constitutionnalité)
+### 2. Véhicule juridique requis (`vehicule_juridique` — distinction art. 21 vs art. 34 / 37)
+
+> **Principe constitutionnel essentiel (correctif d'audit v3.1)** : dans les codes français, la quasi-totalité des articles `R.`, `D.` et `A.` sont des **règlements d'application** (art. 21 de la Constitution) pris pour exécuter un article législatif `L.`. Abroger sèchement un décret d'application sans abroger la loi parente **ne supprime pas la norme** : l'obligation légale demeure, et son absence de décret d'application crée une insécurité juridique majeure (et expose l'État à un recours devant le Conseil d'État).
+
+- `AUCUN` : conserver en l'état (`action_recommandee = CONSERVER`).
+- `LOI_ORDINAIRE` : articles `L.` relevant de l'art. 34 de la Constitution.
+- `LOI_ORGANIQUE` : articles `LO.`.
+- `LOI_PUIS_DECRET` : **articles `R.`/`D.`/`A.` pris en application d'un article `L.`** lorsque la suppression ou fusion sur le fond est visée → il faut **d'abord abroger ou modifier la loi parente**, puis abroger le décret d'application par coordination.
+- `DECRET_APPLICATION_ALLEGEMENT` : **articles `R.`/`D.`/`A.` d'application d'une loi `L.`** lorsque seule une **simplification des modalités d'exécution** est visée (`SIMPLIFIER_REDACTION` : alléger les pièces, dématérialiser, raccourcir les délais) **à loi constante**, sans supprimer la norme législative elle-même.
+- `DECRET_AUTONOME` : **règlement autonome (art. 37 Const.)** ou disposition réglementaire **sans aucune base législative active** (ex. texte transitoire expiré, renvoi mort sans portée normative, organisation administrative interne pure) — **seul cas véritablement abrogeable par l'exécutif seul sans créer d'incertitude légale**.
+- `NEGOCIATION_UE` : transposition contrainte d'une directive ou exécution d'un règlement UE sans marge nationale.
+- `REVISION_CONSTITUTIONNELLE` : principe à valeur constitutionnelle ou bloc de constitutionnalité.
 
 ### 3. Sous-scores analytiques (entiers 1 à 5)
 - `necessite_ordre_public` : 1 (nul) → 5 (vital pour l'État de droit ou la sécurité physique)
@@ -58,7 +62,8 @@ L'analyse des 42 243 décisions de la v1 (Mistral Small 4) a révélé quatre fa
 - `PEN` : incrimination ou sanction pénale
 - `FISC` : prélèvement obligatoire, assiette, recouvrement ou niche fiscale
 - `OUTRE_MER` : régime d'adaptation ultramarine
-- `DECRET_POSSIBLE` : section majoritairement réglementaire (`R.`/`D.`/`A.`) modifiable sans vote du Parlement
+- `DECRET_APPLICATION` : section réglementaire (`R.`/`D.`/`A.`) adossée à une base législative `L.` active (abrogation sèche impossible sans modifier d'abord la loi)
+- `DECRET_AUTONOME_POSSIBLE` : section réglementaire sans base `L.` active (ou disposition transitoire caduque) réellement supprimable par décret/arrêté seul
 - `RENTE_CORPORATISTE` : barrière à l'entrée ou monopole protégeant une profession/catégorie
 
 ---

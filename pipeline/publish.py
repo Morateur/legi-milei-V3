@@ -48,8 +48,10 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
         c_i = sum(1 for i in items if i["categorie"] == "INDISPENSABLE")
         c_f = sum(1 for i in items if i["categorie"] == "FACULTATIF")
         c_s = sum(1 for i in items if i["categorie"] == "A_SUPPRIMER")
-        c_dec = sum(1 for i in items if i["vehicule_juridique"] in ("DECRET_SIMPLE", "DECRET_CE"))
-        c_loi = sum(1 for i in items if i["vehicule_juridique"] in ("LOI_ORDINAIRE", "LOI_ORGANIQUE"))
+        c_loi_direct = sum(1 for i in items if i["vehicule_juridique"] in ("LOI_ORDINAIRE", "LOI_ORGANIQUE"))
+        c_loi_puis_dec = sum(1 for i in items if i["vehicule_juridique"] == "LOI_PUIS_DECRET")
+        c_dec_allg = sum(1 for i in items if i["vehicule_juridique"] == "DECRET_APPLICATION_ALLEGEMENT")
+        c_dec_auto = sum(1 for i in items if i["vehicule_juridique"] == "DECRET_AUTONOME")
         c_ue = sum(1 for i in items if i["vehicule_juridique"] == "NEGOCIATION_UE")
         cost = sum(float(i["cost_usd"] or 0.0) for i in items)
         models = Counter(i["model_used"] for i in items)
@@ -68,9 +70,12 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
             "pct_indispensable": round(c_i * 100.0 / n, 2),
             "pct_facultatif": round(c_f * 100.0 / n, 2),
             "pct_a_supprimer": round(c_s * 100.0 / n, 2),
-            "decret_sections": c_dec,
-            "pct_decret": round(c_dec * 100.0 / n, 2),
-            "loi_sections": c_loi,
+            "loi_sections": c_loi_direct,
+            "loi_puis_decret_sections": c_loi_puis_dec,
+            "decret_allegement_sections": c_dec_allg,
+            "decret_autonome_sections": c_dec_auto,
+            "pct_loi_requise": round((c_loi_direct + c_loi_puis_dec) * 100.0 / n, 2),
+            "pct_decret_autonome": round(c_dec_auto * 100.0 / n, 2),
             "ue_sections": c_ue,
             "v1_agreement_pct": round(v1_cmp["agreement_pct"], 1),
             "cost_usd": round(cost, 4),
@@ -135,19 +140,23 @@ def _write_readme(stats: dict, summary_rows: list[dict]) -> None:
     n_i = cats.get("INDISPENSABLE", 0)
     n_f = cats.get("FACULTATIF", 0)
     n_s = cats.get("A_SUPPRIMER", 0)
-    n_dec = vehs.get("DECRET_CE", 0) + vehs.get("DECRET_SIMPLE", 0)
-    n_loi = vehs.get("LOI_ORDINAIRE", 0) + vehs.get("LOI_ORGANIQUE", 0)
+    n_loi_direct = vehs.get("LOI_ORDINAIRE", 0) + vehs.get("LOI_ORGANIQUE", 0)
+    n_loi_puis_dec = vehs.get("LOI_PUIS_DECRET", 0)
+    n_dec_allg = vehs.get("DECRET_APPLICATION_ALLEGEMENT", 0)
+    n_dec_auto = vehs.get("DECRET_AUTONOME", 0)
+    n_ue = vehs.get("NEGOCIATION_UE", 0)
     v1c = stats["v1_comparison"]
 
     code_lines = [
-        "| Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Modif. par décret | Rapport PDF |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---|",
+        "| Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for r in summary_rows:
         code_lines.append(
             f"| **{r['code_titre']}** | `{r['model']}` | {r['sections']:,} | {r['articles']:,} | "
             f"{r['pct_indispensable']:.1f} % | {r['pct_facultatif']:.1f} % | {r['pct_a_supprimer']:.1f} % | "
-            f"**{r['pct_decret']:.1f} %** | [PDF](analyses/{r['code_slug']}_v2.pdf) |"
+            f"**{r['pct_loi_requise']:.1f} %** | {r['decret_allegement_sections']:,} | {r['decret_autonome_sections']:,} | "
+            f"[PDF](analyses/{r['code_slug']}_v2.pdf) |"
         )
     table_md = "\n".join(code_lines).replace(",", " ")
 
@@ -164,15 +173,22 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 | Métrique | Valeur |
 |---|---|
-| **Codes analysés (v2)** | **{stats['codes_count']}** (enrichissement progressif code par code) |
+| **Codes analysés (V3)** | **{stats['codes_count']}** (enrichissement progressif code par code) |
 | **Sections actives analysées** | **{tot_sec:,}** |
 | **Articles en vigueur couverts** | **{tot_art:,}** |
 | **🟢 INDISPENSABLE** | **{n_i:,}** ({n_i*100/tot_sec:.1f} %) |
 | **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **{n_f:,}** ({n_f*100/tot_sec:.1f} %) |
 | **🔴 À SUPPRIMER** *(abrogation sèche)* | **{n_s:,}** ({n_s*100/tot_sec:.1f} %) |
-| **Modifiable par décret (sans vote du Parlement)** | **{n_dec:,}** ({n_dec*100/tot_sec:.1f} %) |
-| **Relevant de la Loi (art. 34 Const.)** | **{n_loi:,}** ({n_loi*100/tot_sec:.1f} %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **{n_loi_direct + n_loi_puis_dec:,}** ({(n_loi_direct + n_loi_puis_dec)*100/tot_sec:.1f} %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **{n_dec_allg:,}** ({n_dec_allg*100/tot_sec:.1f} %) |
+| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **{n_dec_auto:,}** ({n_dec_auto*100/tot_sec:.1f} %) |
+| **Négociation UE requise (`NEGOCIATION_UE`)** | **{n_ue:,}** ({n_ue*100/tot_sec:.1f} %) |
 | **Coût API cumulé (Batch -50 % + Cache)** | **${stats['total_spent_usd']:.2f}** |
+
+> **Précision constitutionnelle (audit V3.1 — art. 21 vs art. 34 / 37)** : la quasi-totalité des dispositions réglementaires (`R.`, `D.`, `A.`) d'un code sont des **décrets/arrêtés d'application** d'articles législatifs `L.`. Abroger sèchement un décret d'application sans abroger l'article `L.` parent **ne supprime pas la norme** et crée une insécurité juridique majeure. Le pipeline croise désormais chaque section réglementaire avec les articles `L.` actifs du snapshot LEGI afin de distinguer :
+> - `LOI_PUIS_DECRET` : suppression de fond impossible par décret seul (abroger la loi `L.` d'abord, puis le décret par coordination) ;
+> - `DECRET_APPLICATION_ALLEGEMENT` : simple allègement des modalités pratiques (formulaires, délais, dématérialisation) à loi constante ;
+> - `DECRET_AUTONOME` : seuls textes réellement abrogeables par l'exécutif seul (art. 37 Const. ou dispositions transitoires caduques sans portée normative).
 
 ### Détail par code
 
@@ -189,7 +205,7 @@ Sur les **{v1c['matched_sections']:,} sections communes** :
 
 ## Explorer les résultats
 
-- **Explorateur interactif en ligne (GitHub Pages)** : **[anonyme2704.github.io/legi-milei-V3](https://anonyme2704.github.io/legi-milei-V3/)** (source : [`docs/index.html`](docs/index.html)) — filtrage instantané par code, catégorie, véhicule juridique (`DECRET_SIMPLE`, `DECRET_CE`, `LOI_ORDINAIRE`, `NEGOCIATION_UE`), action recommandée, drapeaux (`SURTRANSPOSITION_UE`, `RENTE_CORPORATISTE`, `REGALIEN`, `UE`, `CONST`…), et recherche plein texte.
+- **Explorateur interactif en ligne (GitHub Pages)** : **[anonyme2704.github.io/legi-milei-V3](https://anonyme2704.github.io/legi-milei-V3/)** (source : [`docs/index.html`](docs/index.html)) — filtrage instantané par code, catégorie, véhicule juridique (`LOI_ORDINAIRE`, `LOI_PUIS_DECRET`, `DECRET_APPLICATION_ALLEGEMENT`, `DECRET_AUTONOME`, `NEGOCIATION_UE`), base législative `L.` liée, action recommandée, drapeaux (`SURTRANSPOSITION_UE`, `RENTE_CORPORATISTE`, `DECRET_APPLICATION`, `REGALIEN`, `UE`, `CONST`…), et recherche plein texte.
 - **Données brutes** : [`data/classifications_v2.csv`](data/classifications_v2.csv), [`data/summary_v2.csv`](data/summary_v2.csv), [`data/stats_v2.json`](data/stats_v2.json).
 - **Rapports PDF par code** : dossier [`analyses/`](analyses/).
 - **Méthodologie complète v2** : [`methodology/grille_milei_v2.md`](methodology/grille_milei_v2.md).

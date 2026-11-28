@@ -127,6 +127,10 @@ def connect(db_path: Path = DB_PATH):
 def init_db(db_path: Path = DB_PATH) -> None:
     with connect(db_path) as c:
         c.executescript(SCHEMA)
+        # Migration douce v3.1 : colonne base_legislative_json sur sections
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(sections)").fetchall()}
+        if "base_legislative_json" not in cols:
+            c.execute("ALTER TABLE sections ADD COLUMN base_legislative_json TEXT DEFAULT '[]'")
 
 
 def create_run(
@@ -253,6 +257,7 @@ def upsert_section(
     payload_text: str,
     payload_truncated: bool,
     payload_tokens_est: int,
+    base_legislative: list[str] | None = None,
     db_path: Path = DB_PATH,
 ) -> None:
     init_db(db_path)
@@ -260,8 +265,8 @@ def upsert_section(
         c.execute(
             "INSERT OR REPLACE INTO sections(section_id, code_slug, code_id, code_titre, title, path, "
             "depth, nb_articles, nature_dominante, is_empty_shell, payload_text, payload_truncated, "
-            "payload_chars, payload_tokens_est, payload_hash) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "payload_chars, payload_tokens_est, payload_hash, base_legislative_json) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 section_id,
                 code_slug,
@@ -278,6 +283,7 @@ def upsert_section(
                 len(payload_text),
                 payload_tokens_est,
                 hash_text(payload_text),
+                json.dumps(base_legislative or [], ensure_ascii=False),
             ),
         )
 
@@ -389,6 +395,7 @@ def effective_classifications(code_slug: str | None = None, db_path: Path = DB_P
         WITH ranked AS (
             SELECT c.*, s.code_slug, s.code_titre, s.title, s.path, s.depth,
                    s.nb_articles, s.nature_dominante, s.payload_truncated,
+                   COALESCE(s.base_legislative_json, '[]') AS base_legislative_json,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.section_id
                        ORDER BY c.pass_num DESC, c.run_id DESC, c.cls_id DESC
@@ -404,6 +411,7 @@ def effective_classifications(code_slug: str | None = None, db_path: Path = DB_P
         WITH ranked AS (
             SELECT c.*, s.code_slug, s.code_titre, s.title, s.path, s.depth,
                    s.nb_articles, s.nature_dominante, s.payload_truncated,
+                   COALESCE(s.base_legislative_json, '[]') AS base_legislative_json,
                    ROW_NUMBER() OVER (
                        PARTITION BY c.section_id
                        ORDER BY c.pass_num DESC, c.run_id DESC, c.cls_id DESC

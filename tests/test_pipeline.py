@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from pipeline import codes as _codes
-from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting
+from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -118,9 +118,9 @@ class TestLegiMileiV2(unittest.TestCase):
           "categorie": "A_SUPPRIMER",
           "confiance": 91,
           "action_recommandee": "ABROGER",
-          "vehicule_juridique": "DECRET_CE",
+          "vehicule_juridique": "LOI_PUIS_DECRET",
           "scores": {"necessite_ordre_public": 1, "fardeau_bureaucratique": 5, "substituabilite": 5},
-          "drapeaux": ["DECRET_POSSIBLE", "ABROGE", "RENTE_CORPORATISTE"],
+          "drapeaux": ["DECRET_APPLICATION", "ABROGE", "RENTE_CORPORATISTE"],
           "articles_cles": ["R. 111-1"],
           "alternative": "droit commun",
           "justification": "Formalité inutile."
@@ -129,10 +129,10 @@ class TestLegiMileiV2(unittest.TestCase):
         parsed = extract_json(raw)
         ok, norm, err = prompting.validate_classification(parsed)
         self.assertTrue(ok, err)
-        # Le drapeau ABROGE ne doit plus passer la validation v2
+        # Le drapeau ABROGE ne doit plus passer la validation
         self.assertNotIn("ABROGE", norm["drapeaux"])
-        self.assertIn("DECRET_POSSIBLE", norm["drapeaux"])
-        self.assertEqual(norm["vehicule_juridique"], "DECRET_CE")
+        self.assertIn("DECRET_APPLICATION", norm["drapeaux"])
+        self.assertEqual(norm["vehicule_juridique"], "LOI_PUIS_DECRET")
 
     def test_claude_and_gemini_batch_parsers(self):
         sample_json = json.dumps({
@@ -237,9 +237,9 @@ class TestLegiMileiV2(unittest.TestCase):
                                 "categorie": cat,
                                 "confiance": conf,
                                 "action_recommandee": "CONSERVER" if cat == "INDISPENSABLE" else "ABROGER",
-                                "vehicule_juridique": "AUCUN" if cat == "INDISPENSABLE" else "DECRET_CE",
+                                "vehicule_juridique": "AUCUN" if cat == "INDISPENSABLE" else "LOI_PUIS_DECRET",
                                 "scores": {"necessite_ordre_public": 5 if cat == "INDISPENSABLE" else 1, "fardeau_bureaucratique": 1 if cat == "INDISPENSABLE" else 5, "substituabilite": 1 if cat == "INDISPENSABLE" else 5},
-                                "drapeaux": ["CONST"] if cat == "INDISPENSABLE" else ["DECRET_POSSIBLE"],
+                                "drapeaux": ["CONST"] if cat == "INDISPENSABLE" else ["DECRET_APPLICATION"],
                                 "articles_cles": ["L. 111-1"] if cat == "INDISPENSABLE" else ["R. 111-1"],
                                 "alternative": "aucune" if cat == "INDISPENSABLE" else "droit commun",
                                 "justification": "Analyse juridique complète.",
@@ -300,6 +300,30 @@ class TestLegiMileiV2(unittest.TestCase):
                 self.assertEqual(d["matched_sections"], 2)
                 self.assertEqual(d["v1_abroge_hallucinations"], 1)
                 self.assertEqual(len(d["major_flips"]), 1)
+
+                # Vérifier que la détection de dépendance législative repère R. 111-1 -> L. 111-1
+                dep = extractor.detect_statutory_dependency(
+                    code_legitext_id=code_id,
+                    title="Chapitre 1 : Agrément",
+                    path="Partie réglementaire > Chapitre 1",
+                    payload_text="Article R. 111-1\nUn agrément préfectoral est requis.",
+                    nature_dominante="Réglementaire (R. — Décret en Conseil d'État)",
+                    extracted_root=legi_root,
+                )
+                self.assertTrue(dep["is_implementing_decree"])
+                self.assertIn("L. 111-1", dep["linked_l_articles"])
+
+                # Vérifier la requalification rétroactive d'un ancien DECRET_CE -> LOI_PUIS_DECRET
+                with db.connect(db_path) as conn:
+                    conn.execute(
+                        "UPDATE classifications SET vehicule_juridique='DECRET_CE', drapeaux_json='[\"DECRET_POSSIBLE\"]' "
+                        "WHERE section_id='LEGISCTA0000000002'"
+                    )
+                req_res = requalify.requalify_database(code_slug="code_civil", extracted_root=legi_root, db_path=db_path)
+                self.assertGreaterEqual(req_res["updated"], 1)
+                eff_after = {r["section_id"]: r for r in db.effective_classifications(db_path=db_path)}
+                self.assertEqual(eff_after["LEGISCTA0000000002"]["vehicule_juridique"], "LOI_PUIS_DECRET")
+                self.assertIn("DECRET_APPLICATION", json.loads(eff_after["LEGISCTA0000000002"]["drapeaux_json"]))
 
                 # Rapports CSV + HTML + PDF
                 csv_out = reporting.export_csv(tmp_path / "out.csv", db_path=db_path)

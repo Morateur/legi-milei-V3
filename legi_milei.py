@@ -24,7 +24,7 @@ from rich.console import Console
 from rich.table import Table
 
 from pipeline import codes as _codes
-from pipeline import db, diff_v1, extractor, orchestrator, planner, publish, reporting
+from pipeline import db, diff_v1, extractor, orchestrator, planner, publish, reporting, requalify
 from pipeline.config import MODELS, PROJECT_ROOT, WAVES, resolve_model
 
 load_dotenv(PROJECT_ROOT / ".env")
@@ -261,6 +261,17 @@ def cmd_publish(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_requalify(args: argparse.Namespace) -> int:
+    res = requalify.requalify_database(code_slug=args.code)
+    console.print(
+        f"[bold green]Requalification constitutionnelle v3.1 terminée :[/bold green] "
+        f"{res['updated']:,} / {res['scanned']:,} classifications mises à jour\n"
+        f"  • Transitions       : {res['transitions']}\n"
+        f"  • Véhicules (après) : {res['vehicles_after']}"
+    )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="legi_milei.py", description="Legi-Milei v2 CLI (Claude & Gemini)")
     sub = p.add_subparsers(dest="command", required=True)
@@ -324,6 +335,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     ppub = sub.add_parser("publish", help="Générer data/, analyses/, docs/index.html et README.md pour GitHub")
     ppub.set_defaults(func=cmd_publish)
+
+    preq = sub.add_parser("requalify", help="Auditer et requalifier les décrets d'application (art. 21) vs autonomes (art. 37)")
+    preq.add_argument("--code", default=None)
+    preq.set_defaults(func=cmd_requalify)
 
     return p
 
