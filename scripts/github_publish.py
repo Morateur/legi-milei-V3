@@ -123,8 +123,16 @@ def git_push_clean(clone_url: str, token: str, commit_msg: str = "Update legi-mi
 
 
 def main() -> int:
-    repo = sys.argv[1] if len(sys.argv) > 1 else "legi-milei-V3"
-    msg = sys.argv[2] if len(sys.argv) > 2 else "Publish legi-milei V3 (Claude Opus 5.5)"
+    import argparse
+    parser = argparse.ArgumentParser(description="Publie legi-milei sur GitHub + GitHub Pages.")
+    parser.add_argument("repo", nargs="?", default="legi-milei-V3")
+    parser.add_argument("msg", nargs="?", default="Publish legi-milei V3")
+    parser.add_argument("--message", "-m", dest="msg_opt", default=None)
+    args = parser.parse_args()
+    repo = args.repo
+    if repo.startswith("-"):
+        raise ValueError(f"Nom de dépôt invalide : {repo!r}")
+    msg = args.msg_opt or args.msg
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     info = ensure_repo_and_pages(repo_name=repo)
     git_push_clean(info["clone_url"], token, commit_msg=msg)
