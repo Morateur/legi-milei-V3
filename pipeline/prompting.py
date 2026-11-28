@@ -112,6 +112,15 @@ Pour rendre l'analyse directement actionnable, tu détermines :
   REGALIEN, UE, SURTRANSPOSITION_UE, CONST, PEN, FISC, OUTRE_MER, DECRET_APPLICATION, DECRET_AUTONOME_POSSIBLE, RENTE_CORPORATISTE.
 
 =====================================================================
+3 bis. USAGE DES DONNÉES EMPIRIQUES (LEGI & JURISPRUDENCE) — ANTI-BIAIS
+=====================================================================
+Lorsque des compteurs empiriques (citations externes LEGI, décisions CE/CAA, Judilibre CC/CA/TJ/TCom, Conseil constitutionnel/QPC) sont fournis dans le contexte :
+- ANTI-BIAIS D'ANCRAGE : un fort volume jurisprudentiel ne prouve PAS qu'une règle est INDISPENSABLE — il peut au contraire révéler une norme bureaucratique pathogène, mal rédigée ou créatrice d'insécurité juridique (ex. autorisations d'exploitation commerciale, niches fiscales litigieuses).
+- RIGUEUR FACTUELLE : ne qualifie JAMAIS d'« obsolète », « caduque », « désuète » ou « lettre morte » une section qui génère des dizaines ou milliers de décisions récentes devant les tribunaux. Si elle est très mobilisée en pratique, arbitre lucidement entre FACULTATIF (SIMPLIFIER_REDACTION / FUSIONNER_DROIT_COMMUN) et A_SUPPRIMER en explicitant son coût contentieux ou le régime de substitution.
+- VERROU CONSTITUTIONNEL : si le compteur Conseil constitutionnel / QPC est > 0, vérifie si une exigence constitutionnelle ou réserve d'interprétation justifie le drapeau CONST ou un ajustement du véhicule juridique.
+- RISQUE DE CASCADE : si les citations externes LEGI sont élevées, mentionne le besoin de coordination législative en cas d'abrogation.
+
+=====================================================================
 4. CALIBRATION STRICTE DE `confiance` (0 À 100)
 =====================================================================
 ATTENTION : `confiance` mesure TA CERTITUDE ANALYTIQUE sur le classement choisi, JAMAIS l'utilité de la loi !
@@ -293,9 +302,34 @@ def build_user_prompt(
     payload: str,
     truncated: bool,
     base_legislative: str = "",
+    citations_externes_total: int = 0,
+    citations_externes_max: int = 0,
+    juri_decisions_total: int = 0,
+    juri_admin_count: int = 0,
+    juri_judiciaire_count: int = 0,
+    juri_constit_count: int = 0,
+    empirical_known: bool = False,
+    previous_verdict: str = "",
 ) -> str:
     trunc_note = " [SECTION TRONQUÉE — échantillon stratifié]" if truncated else ""
     base_line = f"- Base législative détectée (LEGI) : {base_legislative}\n" if base_legislative else ""
+    emp_line = ""
+    if empirical_known or citations_externes_total > 0 or juri_decisions_total > 0:
+        emp_line = (
+            f"- Données empiriques (LEGI & Jurisprudence) : "
+            f"{citations_externes_total} citations externes LEGI (max {citations_externes_max}/art.) · "
+            f"{juri_decisions_total} décisions récentes "
+            f"(Admin CE/CAA : {juri_admin_count} · Judiciaire CC/CA/TJ/TCom : {juri_judiciaire_count} · "
+            f"Conseil constitutionnel/QPC : {juri_constit_count})\n"
+        )
+    rev_block = (
+        f"\n[RELECTURE CHIRURGICALE PASSE 2]\n"
+        f"Verdict Passe 1 (sans jurisprudence) : {previous_verdict}\n"
+        f"Réévalue cette section à la lumière des données empiriques ci-dessus (corrige toute erreur factuelle "
+        f"d'obsolescence supposée ou confirme la suppression en assumant le volume contentieux/QPC).\n"
+        if previous_verdict
+        else ""
+    )
     return (
         f"Section à analyser{trunc_note} :\n"
         f"- Code : {code_titre}\n"
@@ -303,7 +337,7 @@ def build_user_prompt(
         f"- Identifiant : {section_id}\n"
         f"- Nombre d'articles en vigueur : {nb_articles}\n"
         f"- Nature dominante des articles : {nature_dominante}\n"
-        f"{base_line}\n"
+        f"{base_line}{emp_line}{rev_block}\n"
         f"Texte des articles :\n"
         f"{payload}\n\n"
         "Rends UNE SEULE décision JSON conforme au schéma."

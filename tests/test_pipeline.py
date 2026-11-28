@@ -389,6 +389,29 @@ class TestLegiMileiV2(unittest.TestCase):
         qs_cgi = audit_jurisprudence.build_judilibre_queries("Code général des impôts", ["209"])
         self.assertEqual(qs_cgi, ['("article 209" | "articles 209") + ("code général des impôts" | "CGI")'])
 
+        # Vérifie l'injection V3.2 des signaux empiriques dans le prompt utilisateur
+        up = prompting.build_user_prompt(
+            code_titre="Code de commerce",
+            breadcrumb="Livre IV > Titre IV",
+            section_id="LEGISCTA000001",
+            nb_articles=2,
+            nature_dominante="Législative (L.)",
+            payload="Article L. 442-1...",
+            truncated=False,
+            citations_externes_total=12,
+            citations_externes_max=7,
+            juri_decisions_total=1966,
+            juri_admin_count=10,
+            juri_judiciaire_count=1954,
+            juri_constit_count=2,
+            empirical_known=True,
+            previous_verdict="A_SUPPRIMER (90%)",
+        )
+        self.assertIn("12 citations externes LEGI", up)
+        self.assertIn("1966 décisions récentes", up)
+        self.assertIn("Conseil constitutionnel/QPC : 2", up)
+        self.assertIn("RELECTURE CHIRURGICALE PASSE 2", up)
+
 
 if __name__ == "__main__":
     unittest.main()

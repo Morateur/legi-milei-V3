@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import json
 from pathlib import Path
+import re
 import threading
 from typing import Callable
 
@@ -18,6 +19,7 @@ from . import db
 from .config import (
     DB_PATH,
     GRID_VERSION,
+    PROJECT_ROOT,
     PROMPT_VERSION,
     V1_BASELINE_DIR,
     ModelSpec,
@@ -36,6 +38,84 @@ from .providers import BatchItem, make_provider
 # Taille maximale d'un lot envoyé dans un seul appel Batch API
 MAX_BATCH_CHUNK = 5_000
 
+_OBSOLETE_CLAIM_RE = re.compile(
+    r"obsol|d[eé]suet|lettre morte|inappliqu|jamais appliqu|caduc|anachroni",
+    re.IGNORECASE,
+)
+
+
+def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str, int]], bool]:
+    """
+    Charge les compteurs empiriques pré-calculés (centralité LEGI + jurisprudence Open Data + Judilibre)
+    pour injection automatique dans les prompts V3.2 dès la Passe 1 (coût 0 $).
+    """
+    signals: dict[str, dict[str, int]] = {}
+    cent_path = PROJECT_ROOT / "db" / "legi_centrality_index.json"
+    arts_path = PROJECT_ROOT / "db" / "legi_articles_index.json"
+    juri_path = PROJECT_ROOT / "db" / "jurisprudence_index.json"
+    judi_path = PROJECT_ROOT / "db" / "judilibre_sections_cache.json"
+
+    has_any = False
+    if cent_path.exists():
+        has_any = True
+        for sid, st in json.loads(cent_path.read_text(encoding="utf-8")).items():
+            signals[sid] = {
+                "citations_externes_total": int(st.get("citations_externes_total", 0)),
+                "citations_externes_max": int(st.get("citations_externes_max", 0)),
+                "juri_decisions_total": 0,
+                "juri_admin_count": 0,
+                "juri_judiciaire_count": 0,
+                "juri_constit_count": 0,
+            }
+
+    if arts_path.exists() and juri_path.exists():
+        has_any = True
+        from scripts import audit_jurisprudence
+
+        arts_idx = json.loads(arts_path.read_text(encoding="utf-8"))
+        juri_idx = json.loads(juri_path.read_text(encoding="utf-8"))
+        known_sids: set[str] | None = None
+        if db_path.exists():
+            with db.connect(db_path) as c:
+                known_sids = {r["section_id"] for r in c.execute("SELECT section_id FROM sections").fetchall()}
+        jstats = audit_jurisprudence.aggregate_to_sections(arts_idx, juri_idx, known_section_ids=known_sids)
+        for sid, jst in jstats.items():
+            entry = signals.setdefault(
+                sid,
+                {
+                    "citations_externes_total": 0,
+                    "citations_externes_max": 0,
+                    "juri_decisions_total": 0,
+                    "juri_admin_count": 0,
+                    "juri_judiciaire_count": 0,
+                    "juri_constit_count": 0,
+                },
+            )
+            entry.update(jst)
+
+    if judi_path.exists():
+        has_any = True
+        judi_secs = json.loads(judi_path.read_text(encoding="utf-8")).get("sections", {})
+        for sid, jentry in judi_secs.items():
+            jtot = int(jentry.get("total") or 0)
+            entry = signals.setdefault(
+                sid,
+                {
+                    "citations_externes_total": 0,
+                    "citations_externes_max": 0,
+                    "juri_decisions_total": 0,
+                    "juri_admin_count": 0,
+                    "juri_judiciaire_count": 0,
+                    "juri_constit_count": 0,
+                },
+            )
+            entry["juri_judiciaire_count"] = max(entry["juri_judiciaire_count"], jtot)
+            entry["juri_decisions_total"] = (
+                entry["juri_admin_count"] + entry["juri_judiciaire_count"] + entry["juri_constit_count"]
+            )
+
+    return signals, has_any
+
 
 def prepare_items_for_slugs(
     slugs: list[str],
@@ -52,6 +132,7 @@ def prepare_items_for_slugs(
     """
     db.init_db(db_path)
     done_ids = db.classified_section_ids(pass_num=pass_num, db_path=db_path) if skip_already_done else set()
+    empirical_map, empirical_available = _load_empirical_signals(db_path=db_path) if extracted_root is None else ({}, False)
     items: list[tuple[BatchItem, int, str]] = []
     empty_shells = 0
 
@@ -95,6 +176,7 @@ def prepare_items_for_slugs(
                 nature_dominante=nature,
                 extracted_root=extracted_root,
             )
+            emp = empirical_map.get(sid, {})
             user_prompt = build_user_prompt(
                 code_titre=cfg["titre"],
                 breadcrumb=row["path"],
@@ -104,6 +186,13 @@ def prepare_items_for_slugs(
                 payload=payload,
                 truncated=truncated,
                 base_legislative=dep["summary"],
+                citations_externes_total=int(emp.get("citations_externes_total", 0)),
+                citations_externes_max=int(emp.get("citations_externes_max", 0)),
+                juri_decisions_total=int(emp.get("juri_decisions_total", 0)),
+                juri_admin_count=int(emp.get("juri_admin_count", 0)),
+                juri_judiciaire_count=int(emp.get("juri_judiciaire_count", 0)),
+                juri_constit_count=int(emp.get("juri_constit_count", 0)),
+                empirical_known=empirical_available,
             )
             est_in_tok = estimate_tokens(user_prompt)
 
@@ -638,4 +727,247 @@ def submit_pass2_escalation(
         "selected_sections": len(selected),
         "estimated_cost_usd": est_cost,
         "batches": submitted,
+    }
+
+
+def select_jurisprudence_pass2_candidates(
+    *,
+    min_decisions_high: int = 50,
+    min_decisions_obsolete_claim: int = 20,
+    include_constit_a_supprimer: bool = True,
+    code_slugs: set[str] | None = None,
+    db_path: Path = DB_PATH,
+) -> list[dict]:
+    """
+    Sélectionne les sections en tension entre verdict Passe 1 (`A_SUPPRIMER`) et réalité jurisprudentielle :
+      - Priorité 1 (+1000) : l'IA a invoqué obsolescence / désuétude / caducité alors que >= 20 décisions existent
+      - Priorité 2 (+500)  : section A_SUPPRIMER avec fort volume contentieux (>= 50 décisions)
+      - Priorité 3 (+200)  : section A_SUPPRIMER ayant fait l'objet d'une décision Conseil constitutionnel / QPC
+    Ignore les sections déjà relues en Passe 2 (idempotent).
+    """
+    db.init_db(db_path)
+    already_p2 = db.classified_section_ids(pass_num=2, db_path=db_path)
+    eff = db.effective_classifications(db_path=db_path)
+
+    with db.connect(db_path) as c:
+        payloads = {
+            r["section_id"]: r["payload_text"]
+            for r in c.execute("SELECT section_id, payload_text FROM sections").fetchall()
+        }
+
+    scored: list[tuple[int, int, dict]] = []
+    for r in eff:
+        sid = r["section_id"]
+        if sid in already_p2 or r["categorie"] != "A_SUPPRIMER":
+            continue
+        if code_slugs and r["code_slug"] not in code_slugs:
+            continue
+
+        jtot = int(r.get("juri_decisions_total") or 0)
+        jcc = int(r.get("juri_constit_count") or 0)
+        just = r.get("justification") or ""
+        score = 0
+        reasons: list[str] = []
+
+        if jtot >= min_decisions_obsolete_claim and _OBSOLETE_CLAIM_RE.search(just):
+            score += 1000
+            reasons.append(f"obsolete_mais_vivant({jtot})")
+        if jtot >= min_decisions_high:
+            score += 500
+            reasons.append(f"fort_contentieux({jtot})")
+        if include_constit_a_supprimer and jcc >= 1:
+            score += 200 + jcc * 10
+            reasons.append(f"controle_CC({jcc})")
+
+        if score > 0:
+            item = dict(r)
+            item["payload_text"] = payloads.get(sid, "")
+            item["tension_score"] = score
+            item["tension_reasons"] = reasons
+            scored.append((score, jtot, item))
+
+    scored.sort(key=lambda x: (-x[0], -x[1]))
+    return [x[2] for x in scored]
+
+
+def run_jurisprudence_pass2(
+    *,
+    model_name: str = "mistral-large",
+    max_budget_usd: float = 0.60,
+    limit: int | None = None,
+    workers: int = 10,
+    code_slugs: list[str] | None = None,
+    dry_run: bool = False,
+    db_path: Path = DB_PATH,
+    on_progress: Callable[[int, int, str, bool, float, str], None] | None = None,
+) -> dict:
+    """
+    Passe 2 chirurgicale en temps réel (parallèle + plafond budgétaire strict) sur les sections
+    en tension entre le verdict Passe 1 et les données jurisprudentielles Open Data / Judilibre.
+    """
+    spec = resolve_model(model_name)
+    candidates = select_jurisprudence_pass2_candidates(
+        code_slugs=set(code_slugs) if code_slugs else None,
+        db_path=db_path,
+    )
+    if limit is not None:
+        candidates = candidates[:limit]
+
+    prepared: list[tuple[BatchItem, int, str, dict]] = []
+    for row in candidates:
+        base_l = json.loads(row.get("base_legislative_json") or "[]")
+        base_summary = ", ".join(base_l[:8]) if base_l else ""
+        prev_desc = (
+            f"{row['categorie']} ({row['confiance']}%, {row['action_recommandee']}, {row['vehicule_juridique']}) — "
+            f"« {(row.get('justification') or '')[:260]} » | Motifs de révision : {', '.join(row['tension_reasons'])}"
+        )
+        user_prompt = build_user_prompt(
+            code_titre=row["code_titre"],
+            breadcrumb=row["path"],
+            section_id=row["section_id"],
+            nb_articles=row["nb_articles"],
+            nature_dominante=row["nature_dominante"],
+            payload=row["payload_text"],
+            truncated=bool(row.get("payload_truncated")),
+            base_legislative=base_summary,
+            citations_externes_total=int(row.get("citations_externes_total") or 0),
+            citations_externes_max=int(row.get("citations_externes_max") or 0),
+            juri_decisions_total=int(row.get("juri_decisions_total") or 0),
+            juri_admin_count=int(row.get("juri_admin_count") or 0),
+            juri_judiciaire_count=int(row.get("juri_judiciaire_count") or 0),
+            juri_constit_count=int(row.get("juri_constit_count") or 0),
+            empirical_known=True,
+            previous_verdict=prev_desc,
+        )
+        tok = estimate_tokens(user_prompt)
+        p_hash = db.hash_text(SYSTEM_PROMPT_V2 + "\n---\n" + user_prompt)
+        prepared.append(
+            (
+                BatchItem(custom_id=row["section_id"], system_prompt=SYSTEM_PROMPT_V2, user_prompt=user_prompt),
+                tok,
+                p_hash,
+                row,
+            )
+        )
+
+    # Estimer et pré-sélectionner pour rester dans max_budget_usd
+    selected: list[tuple[BatchItem, int, str, dict]] = []
+    est_acc = 0.0
+    for entry in prepared:
+        c = _estimate_item_cost(spec, entry[1], is_batch=False)
+        if max_budget_usd is not None and est_acc + c > max_budget_usd and selected:
+            break
+        selected.append(entry)
+        est_acc += c
+
+    if dry_run or not selected:
+        return {
+            "dry_run": dry_run,
+            "model": spec.display_name,
+            "total_candidates": len(candidates),
+            "selected_sections": len(selected),
+            "estimated_cost_usd": est_acc,
+            "processed": 0,
+            "ok": 0,
+            "spent_usd": 0.0,
+            "flips": [],
+        }
+
+    provider = make_provider(spec)
+    run_id = db.create_run(
+        label=f"rt_p2_juri_{spec.alias}",
+        provider=spec.provider,
+        model_alias=spec.alias,
+        model_id=spec.model_id,
+        mode="realtime",
+        pass_num=2,
+        grid_version=GRID_VERSION,
+        prompt_version=PROMPT_VERSION,
+        budget_cap_usd=max_budget_usd,
+        notes=f"Passe 2 chirurgicale jurisprudence : {len(selected)}/{len(candidates)} candidats (workers={workers})",
+        db_path=db_path,
+    )
+
+    spent = 0.0
+    ok_count = 0
+    processed = 0
+    stopped_budget = False
+    flips: list[dict] = []
+    lock = threading.Lock()
+    stop_event = threading.Event()
+
+    def _worker(entry: tuple[BatchItem, int, str, dict]) -> None:
+        nonlocal spent, ok_count, processed, stopped_budget
+        item, _tok, p_hash, orig = entry
+        if stop_event.is_set():
+            return
+        resp = provider.call_realtime(item)
+        if not resp.ok and resp.error and "HTTP 402" in resp.error:
+            stop_event.set()
+        valid, norm, verr = validate_classification(resp.parsed) if resp.ok else (False, None, resp.error)
+        with lock:
+            spent += resp.cost_usd
+            processed += 1
+            if valid and norm:
+                ok_count += 1
+                if norm["categorie"] != orig["categorie"]:
+                    flips.append({
+                        "section_id": orig["section_id"],
+                        "code_slug": orig["code_slug"],
+                        "title": orig["title"],
+                        "old_cat": orig["categorie"],
+                        "new_cat": norm["categorie"],
+                        "new_act": norm["action_recommandee"],
+                        "juri": int(orig.get("juri_decisions_total") or 0),
+                        "cc": int(orig.get("juri_constit_count") or 0),
+                        "reasons": orig["tension_reasons"],
+                    })
+            if max_budget_usd is not None and spent >= max_budget_usd:
+                stopped_budget = True
+                stop_event.set()
+            db.insert_classification(
+                run_id=run_id,
+                section_id=item.custom_id,
+                pass_num=2,
+                provider=spec.provider,
+                model_used=resp.model_used,
+                normalized=norm,
+                raw_response=resp.raw_content,
+                tokens_in=resp.tokens_in,
+                tokens_out=resp.tokens_out,
+                cache_read_tokens=resp.cache_read_tokens,
+                cache_write_tokens=resp.cache_write_tokens,
+                cost_usd=resp.cost_usd,
+                latency_s=resp.latency_s,
+                error=None if valid else (verr or resp.error),
+                prompt_hash=p_hash,
+                db_path=db_path,
+            )
+            cur_idx = processed
+            cur_spent = spent
+        if on_progress:
+            tag = (
+                f"{orig['categorie']}->{norm['categorie']} ({norm['confiance']}%, juri={orig.get('juri_decisions_total',0)})"
+                if norm
+                else f"ERR: {verr}"
+            )
+            on_progress(cur_idx, len(selected), item.custom_id, valid, cur_spent, tag)
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        futs = [ex.submit(_worker, e) for e in selected]
+        for fut in as_completed(futs):
+            fut.result()
+
+    db.end_run(run_id, db_path=db_path)
+    return {
+        "dry_run": False,
+        "run_id": run_id,
+        "model": spec.display_name,
+        "total_candidates": len(candidates),
+        "selected_sections": len(selected),
+        "processed": processed,
+        "ok": ok_count,
+        "spent_usd": spent,
+        "stopped_by_budget": stopped_budget,
+        "flips": flips,
     }

@@ -14,14 +14,14 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 | **Codes analysés (V3)** | **5** (enrichissement progressif code par code) |
 | **Sections actives analysées** | **3,896** |
 | **Articles en vigueur couverts** | **14,648** |
-| **🟢 INDISPENSABLE** | **530** (13.6 %) |
-| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **2,378** (61.0 %) |
-| **🔴 À SUPPRIMER** *(abrogation sèche)* | **988** (25.4 %) |
-| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **2,199** (56.4 %) |
-| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **1,083** (27.8 %) |
+| **🟢 INDISPENSABLE** | **539** (13.8 %) |
+| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **2,410** (61.9 %) |
+| **🔴 À SUPPRIMER** *(abrogation sèche)* | **947** (24.3 %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **2,188** (56.2 %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **1,085** (27.8 %) |
 | **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **83** (2.1 %) |
 | **Négociation UE requise (`NEGOCIATION_UE`)** | **22** (0.6 %) |
-| **Coût API cumulé (Batch -50 % + Cache)** | **$32.17** |
+| **Coût API cumulé (Batch -50 % + Cache)** | **$32.91** |
 
 > **Précision constitutionnelle (audit V3.1 — art. 21 vs art. 34 / 37)** : la quasi-totalité des dispositions réglementaires (`R.`, `D.`, `A.`) d'un code sont des **décrets/arrêtés d'application** d'articles législatifs `L.`. Abroger sèchement un décret d'application sans abroger l'article `L.` parent **ne supprime pas la norme** et crée une insécurité juridique majeure. Le pipeline croise désormais chaque section réglementaire avec les articles `L.` actifs du snapshot LEGI afin de distinguer :
 > - `LOI_PUIS_DECRET` : suppression de fond impossible par décret seul (abroger la loi `L.` d'abord, puis le décret par coordination) ;
@@ -32,16 +32,16 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 | Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.1 % | 11.7 % | **42.1 %** | 606 | 7 | [PDF](analyses/code_commerce_v2.pdf) |
+| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.5 % | 11.2 % | **42.0 %** | 607 | 7 | [PDF](analyses/code_commerce_v2.pdf) |
 | **Code de la commande publique** | `mistral-large-4` | 778 | 1 789 | 26.5 % | 54.4 % | 19.1 % | **44.9 %** | 174 | 51 | [PDF](analyses/code_commande_publique_v2.pdf) |
-| **Code général des impôts** | `mistral-large-4` | 727 | 1 966 | 14.0 % | 43.0 % | 42.9 % | **86.0 %** | 0 | 0 | [PDF](analyses/code_impots_v2.pdf) |
-| **Code de l'urbanisme** | `mistral-large-4` | 676 | 2 367 | 10.8 % | 66.9 % | 22.3 % | **52.8 %** | 224 | 23 | [PDF](analyses/code_urbanisme_v2.pdf) |
+| **Code général des impôts** | `mistral-large-4` | 727 | 1 966 | 15.0 % | 45.7 % | 39.3 % | **85.0 %** | 0 | 0 | [PDF](analyses/code_impots_v2.pdf) |
+| **Code de l'urbanisme** | `mistral-large-4` | 676 | 2 367 | 11.1 % | 67.9 % | 21.0 % | **52.4 %** | 225 | 23 | [PDF](analyses/code_urbanisme_v2.pdf) |
 | **Code des impositions sur les biens et services** | `mistral-large-4` | 445 | 1 295 | 7.0 % | 41.8 % | 51.2 % | **74.8 %** | 79 | 2 | [PDF](analyses/code_impositions_biens_services_v2.pdf) |
 
 ### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
 
 Sur les **3,536 sections communes** :
-- **Taux d'accord de catégorie** : **44.6 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
+- **Taux d'accord de catégorie** : **43.8 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
 - **Confiances cassées (≤ 30 %)** : **1,621 en v1 → 5 en v2**.
 - **Faux drapeaux `ABROGE` sur articles en vigueur** : **525 en v1 → 0 en v2**.
 

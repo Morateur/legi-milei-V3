@@ -273,6 +273,35 @@ def cmd_requalify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_review_juri(args: argparse.Namespace) -> int:
+    def _cb(idx: int, total: int, sid: str, ok: bool, spent: float, msg: str):
+        tag = "[green]OK [/green]" if ok else "[red]ERR[/red]"
+        console.print(f"[{idx:>3}/{total}] {tag} {sid} | ${spent:.4f} | {msg}")
+
+    res = orchestrator.run_jurisprudence_pass2(
+        model_name=args.model,
+        max_budget_usd=args.max_budget_usd,
+        limit=args.limit,
+        workers=args.workers,
+        code_slugs=args.codes,
+        dry_run=args.dry_run,
+        on_progress=_cb,
+    )
+    prefix = "[DRY-RUN] " if res.get("dry_run") else ""
+    console.print(
+        f"\n{prefix}[bold]Passe 2 chirurgicale jurisprudence ({res['model']})[/bold] : "
+        f"{res['ok']}/{res['processed']} valides (sélection : {res['selected_sections']}/{res['total_candidates']}) · "
+        f"Coût réel : [bold green]${res['spent_usd']:.4f}[/bold green] · "
+        f"Renversements de catégorie : [bold]{len(res['flips'])}[/bold]"
+    )
+    for fl in res["flips"]:
+        console.print(
+            f"  • {fl['code_slug']} | {fl['old_cat']} -> [bold]{fl['new_cat']}[/bold] ({fl['new_act']}) "
+            f"| juri={fl['juri']} (CC={fl['cc']}) | {fl['title'][:60]}"
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="legi_milei.py", description="Legi-Milei v2 CLI (Claude & Gemini)")
     sub = p.add_subparsers(dest="command", required=True)
@@ -341,6 +370,15 @@ def build_parser() -> argparse.ArgumentParser:
     preq = sub.add_parser("requalify", help="Auditer et requalifier les décrets d'application (art. 21) vs autonomes (art. 37)")
     preq.add_argument("--code", default=None)
     preq.set_defaults(func=cmd_requalify)
+
+    pj = sub.add_parser("review-juri", help="Passe 2 chirurgicale sur les sections en tension avec la jurisprudence")
+    pj.add_argument("--model", default="mistral-large", choices=list(MODELS))
+    pj.add_argument("--max-budget-usd", type=float, default=0.60)
+    pj.add_argument("--limit", type=int, default=None)
+    pj.add_argument("--workers", type=int, default=10)
+    pj.add_argument("--codes", nargs="*", default=None)
+    pj.add_argument("--dry-run", action="store_true")
+    pj.set_defaults(func=cmd_review_juri)
 
     return p
 
