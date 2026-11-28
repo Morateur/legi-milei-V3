@@ -97,6 +97,25 @@ _NOISE_SUBITEM_RE = re.compile(
 )
 
 
+CODES_SANS_PREFIXE_L = {"code_civil", "code_penal", "code_procedure_civile", "code_impots"}
+_CODIFIED_PREFIX_RE = re.compile(r"^(?:LO|L|R|D|A)\d", re.IGNORECASE)
+_UNPREFIXED_SAFE_ART_RE = re.compile(r"^(?:\d{3,}|[1-9]\d*-\d+)")
+_ANAPHORA_SAME_CODE_RE = re.compile(
+    r"\barticles?\s+(?P<arts>(?:[^.;:\n]|\.(?=\s*\d)){1,120}?)\s+"
+    r"(?:du\s+meme\s+code|dudit\s+code|de\s+ce\s+code)\b"
+)
+_ANAPHORA_PRECITE_RE = re.compile(
+    r"\barticles?\s+(?P<arts>(?:[^.;:\n]|\.(?=\s*\d)){1,80}?)\s+"
+    r"(?:precites?|susvises?)\b"
+)
+
+
+def _is_valid_precite_art(slug: str, norm_art: str) -> bool:
+    if slug in CODES_SANS_PREFIXE_L:
+        return bool(_UNPREFIXED_SAFE_ART_RE.match(norm_art))
+    return bool(_CODIFIED_PREFIX_RE.match(norm_art))
+
+
 def strip_accents_lower(text: str) -> str:
     nfkd = unicodedata.normalize("NFKD", text)
     s = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
@@ -178,7 +197,8 @@ def build_code_alias_matcher(allowed_slugs: set[str] | None = None) -> tuple[re.
         rf"(?<![a-z0-9])(?P<r_code>{code_union})\s*[,;]\s*(?:et\s+)?$",
         re.IGNORECASE,
     )
-    return (forward_pat, reverse_pat, code_tail_pat), alias_to_slug
+    code_any_pat = re.compile(rf"\b(?P<a_code>{code_union})(?![a-z0-9])")
+    return (forward_pat, reverse_pat, code_tail_pat, code_any_pat), alias_to_slug
 
 
 def build_lien_matcher(alias_to_slug: dict[str, str]) -> re.Pattern:
@@ -293,18 +313,20 @@ def _extract_arts_from_segment(
 
 def extract_citations_from_text(
     norm_text: str,
-    pattern: tuple[re.Pattern, re.Pattern, re.Pattern],
+    pattern: tuple[re.Pattern, ...],
     alias_to_slug: dict[str, str],
     valid_by_code: dict[str, dict[str, list[str]]],
     *,
     lien_texts: list[str] | None = None,
     lien_pattern: re.Pattern | None = None,
+    max_dist_precite: int = 1500,
 ) -> set[tuple[str, str]]:
     """
     Extrait l'ensemble des couples uniques `(code_slug, norm_art_num)` valides cités dans une décision.
     Chaque couple est validé contre le dictionnaire officiel LEGI des articles en vigueur du code.
     """
-    forward_pat, reverse_pat, code_tail_pat = pattern
+    forward_pat, reverse_pat, code_tail_pat = pattern[:3]
+    code_any_pat = pattern[3] if len(pattern) > 3 else None
     found: set[tuple[str, str]] = set()
 
     if "article" in norm_text:
@@ -328,6 +350,42 @@ def extract_citations_from_text(
                 valid_arts = valid_by_code.get(slug)
                 if valid_arts:
                     _extract_arts_from_segment(slug, m.group("r_arts"), valid_arts, found)
+
+        has_same_code = any(k in norm_text for k in ("meme code", "dudit code", "de ce code"))
+        has_precite = ("precite" in norm_text) or ("susvise" in norm_text)
+
+        if code_any_pat is not None and (has_same_code or has_precite):
+            events: list[tuple[int, str, str]] = []
+            for m in code_any_pat.finditer(norm_text):
+                slug = alias_to_slug.get(m.group("a_code"))
+                if slug:
+                    events.append((m.start(), "CODE", slug))
+            if has_same_code:
+                for m in _ANAPHORA_SAME_CODE_RE.finditer(norm_text):
+                    events.append((m.start(), "SAME_CODE", m.group("arts")))
+            if has_precite:
+                for m in _ANAPHORA_PRECITE_RE.finditer(norm_text):
+                    events.append((m.start(), "PRECITE", m.group("arts")))
+
+            events.sort(key=lambda x: x[0])
+            last_slug: str | None = None
+            last_pos = -1
+
+            for pos, kind, payload in events:
+                if kind == "CODE":
+                    last_slug, last_pos = payload, pos
+                elif kind == "SAME_CODE" and last_slug is not None:
+                    valid_arts = valid_by_code.get(last_slug)
+                    if valid_arts:
+                        _extract_arts_from_segment(last_slug, payload, valid_arts, found)
+                elif kind == "PRECITE" and last_slug is not None and (pos - last_pos) <= max_dist_precite:
+                    valid_arts = valid_by_code.get(last_slug)
+                    if valid_arts:
+                        tmp: set[tuple[str, str]] = set()
+                        _extract_arts_from_segment(last_slug, payload, valid_arts, tmp)
+                        for s, art in tmp:
+                            if _is_valid_precite_art(s, art):
+                                found.add((s, art))
 
     if lien_texts and lien_pattern is not None:
         for lt in lien_texts:
