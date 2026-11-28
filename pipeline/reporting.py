@@ -339,7 +339,14 @@ def build_pdf_report(code_slug: str, *, out_path: Path | None = None, db_path: P
     """
 
     def esc(s: str) -> str:
-        clean = (s or "").replace("\u2192", "->").replace("\u2212", "-").replace("\u2011", "-")
+        clean = (
+            (s or "")
+            .replace("\u2192", "->")
+            .replace("\u2212", "-")
+            .replace("\u2011", "-")
+            .replace("\u2265", ">=")
+            .replace("\u2264", "<=")
+        )
         return html_lib.escape(clean)
     parts = [
         f"<!DOCTYPE html><html><head><meta charset='utf-8'><style>{css}</style></head><body>",

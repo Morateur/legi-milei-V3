@@ -1,28 +1,28 @@
 {
-  "updated_at": "2026-11-28 18:59:15",
-  "codes_count": 4,
-  "sections_count": 3451,
-  "articles_count": 13353,
-  "total_spent_usd": 28.7496,
+  "updated_at": "2026-11-28 19:19:56",
+  "codes_count": 5,
+  "sections_count": 3896,
+  "articles_count": 14648,
+  "total_spent_usd": 32.1733,
   "categories": {
-    "A_SUPPRIMER": 760,
-    "FACULTATIF": 2192,
-    "INDISPENSABLE": 499
+    "A_SUPPRIMER": 988,
+    "FACULTATIF": 2378,
+    "INDISPENSABLE": 530
   },
   "vehicles": {
-    "LOI_PUIS_DECRET": 425,
-    "LOI_ORDINAIRE": 1441,
-    "AUCUN": 478,
-    "DECRET_APPLICATION_ALLEGEMENT": 1004,
-    "DECRET_AUTONOME": 81,
+    "LOI_PUIS_DECRET": 498,
+    "LOI_ORDINAIRE": 1701,
+    "AUCUN": 509,
+    "DECRET_APPLICATION_ALLEGEMENT": 1083,
+    "DECRET_AUTONOME": 83,
     "NEGOCIATION_UE": 22
   },
   "actions": {
-    "ABROGER": 782,
-    "SIMPLIFIER_REDACTION": 1708,
-    "DECLASSER_REGLEMENTAIRE": 64,
-    "FUSIONNER_DROIT_COMMUN": 419,
-    "CONSERVER": 478
+    "ABROGER": 1018,
+    "SIMPLIFIER_REDACTION": 1842,
+    "DECLASSER_REGLEMENTAIRE": 72,
+    "FUSIONNER_DROIT_COMMUN": 455,
+    "CONSERVER": 509
   },
   "audit_coherence": {
     "ok": true,
@@ -32,11 +32,11 @@
     "missing_base_l": 0
   },
   "v1_comparison": {
-    "matched_sections": 3205,
-    "agreement_pct": 44.09,
-    "v1_low_conf_count": 1485,
-    "v2_low_conf_count": 4,
-    "v1_abroge_hallucinations": 517
+    "matched_sections": 3536,
+    "agreement_pct": 44.57,
+    "v1_low_conf_count": 1621,
+    "v2_low_conf_count": 5,
+    "v1_abroge_hallucinations": 525
   },
   "codes": [
     {
@@ -126,6 +126,28 @@
       "ue_sections": 0,
       "v1_agreement_pct": 42.4,
       "cost_usd": 5.7351
+    },
+    {
+      "code_slug": "code_impositions_biens_services",
+      "code_titre": "Code des impositions sur les biens et services",
+      "model": "mistral-large-4",
+      "sections": 445,
+      "articles": 1295,
+      "indispensable": 31,
+      "facultatif": 186,
+      "a_supprimer": 228,
+      "pct_indispensable": 6.97,
+      "pct_facultatif": 41.8,
+      "pct_a_supprimer": 51.24,
+      "loi_sections": 260,
+      "loi_puis_decret_sections": 73,
+      "decret_allegement_sections": 79,
+      "decret_autonome_sections": 2,
+      "pct_loi_requise": 74.83,
+      "pct_decret_autonome": 0.45,
+      "ue_sections": 0,
+      "v1_agreement_pct": 49.2,
+      "cost_usd": 3.4237
     }
   ]
 }

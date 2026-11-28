@@ -3,3 +3,4 @@ code_commerce,Code de commerce,claude-opus-5-5,1270,7231,118,1004,148,9.29,79.06
 code_commande_publique,Code de la commande publique,mistral-large-4,778,1789,206,423,149,26.48,54.37,19.15,199,150,174,51,44.86,6.56,0,40.2,6.4602
 code_impots,Code général des impôts,mistral-large-4,727,1966,102,313,312,14.03,43.05,42.92,625,0,0,0,85.97,0.0,1,47.7,6.0632
 code_urbanisme,Code de l'urbanisme,mistral-large-4,676,2367,73,452,151,10.8,66.86,22.34,258,99,224,23,52.81,3.4,0,42.4,5.7351
+code_impositions_biens_services,Code des impositions sur les biens et services,mistral-large-4,445,1295,31,186,228,6.97,41.8,51.24,260,73,79,2,74.83,0.45,0,49.2,3.4237
