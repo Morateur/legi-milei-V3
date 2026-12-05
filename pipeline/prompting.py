@@ -366,6 +366,8 @@ def validate_classification(obj: dict | None) -> tuple[bool, dict | None, str | 
     vehicle = str(obj.get("vehicule_juridique", "")).strip().upper()
     if vehicle not in VALID_VEHICLES:
         vehicle = "AUCUN" if action == "CONSERVER" else "LOI_ORDINAIRE"
+    if action == "CONSERVER" and vehicle not in ("AUCUN", "NEGOCIATION_UE", "REVISION_CONSTITUTIONNELLE"):
+        vehicle = "AUCUN"
 
     raw_scores = obj.get("scores") if isinstance(obj.get("scores"), dict) else {}
 

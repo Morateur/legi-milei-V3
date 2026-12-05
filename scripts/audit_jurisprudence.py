@@ -748,7 +748,7 @@ def enrich_with_judilibre(
                 "WHERE c.json_ok = 1 AND s.is_empty_shell = 0"
             )
         else:
-            sql = "SELECT section_id, code_slug, code_titre, payload_text FROM sections WHERE is_empty_shell = 0"
+            sql = "SELECT s.section_id, s.code_slug, s.code_titre, s.payload_text FROM sections s WHERE s.is_empty_shell = 0"
         params: list[str] = []
         if code_slugs:
             placeholders = ",".join("?" for _ in code_slugs)
@@ -1008,6 +1008,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--judilibre-workers", type=int, default=8)
     parser.add_argument("--judilibre-rps", type=float, default=12.0)
     parser.add_argument("--codes", nargs="*", default=None, help="Limiter --judilibre à certains code_slug")
+    parser.add_argument("--all-sections", action="store_true", help="Interroger aussi les sections non encore classifiées (pré-enrichissement V3.2)")
     parser.add_argument("--apply-only", action="store_true", help="Réinjecter les caches JSON existants dans SQLite (<1s)")
     parser.add_argument("--cass-min-year", type=int, default=2015)
     parser.add_argument("--constit-min-year", type=int, default=2010)
@@ -1022,6 +1023,7 @@ def main(argv: list[str] | None = None) -> int:
             date_start=args.judilibre_since,
             workers=args.judilibre_workers,
             max_rps=args.judilibre_rps,
+            only_classified=not args.all_sections,
         )
         if args.update_db:
             arts_idx = json.loads(args.articles_index.read_text(encoding="utf-8")) if args.articles_index.exists() else None

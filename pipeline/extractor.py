@@ -195,7 +195,7 @@ def detect_statutory_dependency(
     stems, chapters = index_active_l_articles(code_legitext_id, extracted_root=extracted_root)
     explicit_l: list[str] = []
     seen_l: set[str] = set()
-    for m in _L_REF_RE.finditer(payload_text or ""):
+    for m in _L_REF_RE.finditer(f"{title} {path} {payload_text or ''}"):
         ref = f"L. {m.group(1)}"
         if ref not in seen_l:
             seen_l.add(ref)
@@ -204,8 +204,9 @@ def detect_statutory_dependency(
     nums = list(article_nums or [])
     if not nums:
         nums = re.findall(r"^Article\s+([A-Z]\.?\s*\d[\w-]*)", payload_text or "", re.MULTILINE)
-    # Cas des annexes et titres citant des articles R./D./A. ("ANNEXE À L'ARTICLE A. 123-61-1", etc.)
-    for am in _TITLE_REG_ART_RE.finditer(f"{title} {path}"):
+    # Cas des annexes et titres/en-têtes d'articles citant des articles R./D./A. ("Annexe I à l'article D353-59", etc.)
+    art_headers = " ".join(re.findall(r"^Article\s+[^\n]+", payload_text or "", re.MULTILINE))
+    for am in _TITLE_REG_ART_RE.finditer(f"{title} {path} {art_headers}"):
         nums.append(am.group(1))
 
     mirror_l: list[str] = []

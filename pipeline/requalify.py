@@ -76,7 +76,10 @@ def requalify_database(
 
             is_dead_shell_text = bool(_DEAD_REGULATORY_RE.search(r["justification"] or ""))
 
-            if old_veh in ("DECRET_CE", "DECRET_SIMPLE", "DECRET_AUTONOME", "DECRET_APPLICATION_ALLEGEMENT", "LOI_PUIS_DECRET"):
+            # Cohérence interne : une section à CONSERVER n'exige pas de véhicule législatif/réglementaire
+            if r["action_recommandee"] == "CONSERVER" and old_veh not in ("AUCUN", "NEGOCIATION_UE", "REVISION_CONSTITUTIONNELLE"):
+                new_veh = "AUCUN"
+            elif old_veh in ("DECRET_CE", "DECRET_SIMPLE", "DECRET_AUTONOME", "DECRET_APPLICATION_ALLEGEMENT", "LOI_PUIS_DECRET"):
                 if is_dead_shell_text and r["action_recommandee"] == "ABROGER":
                     new_veh = "DECRET_AUTONOME"
                     flags.discard("DECRET_APPLICATION")

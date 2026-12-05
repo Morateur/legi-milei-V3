@@ -1,6 +1,9 @@
 code_slug,code_titre,model,sections,articles,indispensable,facultatif,a_supprimer,pct_indispensable,pct_facultatif,pct_a_supprimer,loi_sections,loi_puis_decret_sections,decret_allegement_sections,decret_autonome_sections,pct_loi_requise,pct_decret_autonome,ue_sections,sections_avec_juri,juri_decisions_total,juri_constit_sections,v1_agreement_pct,cost_usd
+code_environnement,Code de l'environnement,mistral-large-4,1845,7201,391,1031,423,21.19,55.88,22.93,397,372,619,71,41.68,3.85,3,815,13243,67,45.4,15.735
 code_commerce,Code de commerce,claude-opus-5-5,1270,7231,118,1010,142,9.29,79.53,11.18,359,175,607,7,42.05,0.55,21,847,762321,79,44.8,10.2416
+code_construction,Code de la construction et de l'habitation,mistral-large-4,889,4054,71,555,263,7.99,62.43,29.58,285,177,309,48,51.97,5.4,0,551,89030,27,45.9,7.3185
 code_commande_publique,Code de la commande publique,mistral-large-4,778,1789,206,423,149,26.48,54.37,19.15,199,150,174,51,44.86,6.56,0,233,1127,7,40.2,6.4602
 code_impots,Code général des impôts,mistral-large-4,727,1966,109,332,286,14.99,45.67,39.34,618,0,0,0,85.01,0.0,1,505,27256,154,44.7,6.0982
 code_urbanisme,Code de l'urbanisme,mistral-large-4,676,2367,75,459,142,11.09,67.9,21.01,256,98,225,23,52.37,3.4,0,455,21079,30,42.2,5.7421
+code_consommation,Code de la consommation,mistral-large-4,571,1911,135,325,111,23.64,56.92,19.44,260,68,102,5,57.44,0.88,2,459,320225,19,44.4,5.3699
 code_impositions_biens_services,Code des impositions sur les biens et services,mistral-large-4,445,1295,31,186,228,6.97,41.8,51.24,260,73,79,2,74.83,0.45,0,36,62,8,49.2,3.4282

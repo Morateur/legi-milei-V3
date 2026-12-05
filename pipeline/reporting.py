@@ -366,6 +366,7 @@ def build_pdf_report(code_slug: str, *, out_path: Path | None = None, db_path: P
             .replace("\u2192", "->")
             .replace("\u2212", "-")
             .replace("\u2011", "-")
+            .replace("\u2015", "-")
             .replace("\u2265", ">=")
             .replace("\u2264", "<=")
         )
