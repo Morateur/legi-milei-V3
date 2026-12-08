@@ -159,8 +159,9 @@ def build_html_dashboard(
     <p>Généré le {today} · {len(compact_rows):,} sections classifiées · Coût API cumulé : ${stats['total_spent_usd']:.2f} · Passe 2 frontier : {stats['pass2_sections']:,} sections</p>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <a class="nav-btn" href="linter.html">🔎 Compilateur LEGI (5 familles) →</a>
-    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4) →</a>
+    <a class="nav-btn" href="linter.html">🔎 Compilateur LEGI (5 familles)</a>
+    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4)</a>
+    <a class="nav-btn" href="proofs.html">📐 Preuves Formelles (SymPy &amp; Lean 4)</a>
   </div>
 </header>
 <main>

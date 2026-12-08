@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
-from scripts import audit_coherence, audit_jurisprudence, legi_axioms_analyzer, legi_linter, legi_logic_auditor
+from scripts import audit_coherence, audit_jurisprudence, legi_axioms_analyzer, legi_linter, legi_logic_auditor, prove_code_travail
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -537,6 +537,14 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertEqual(s["axe3_c2_sanctions_automatiques"], 1)      # CGCT L2122-16 (pas L511-15!)
         self.assertEqual(s["axe3_c3_derog_reglementaire_loi"], 1)     # D594-5 -> L594-3
         self.assertGreaterEqual(s["axe3_c4_erosion_axiomes_edges"], 1)  # L111-9 -> L111-1
+
+    def test_code_travail_formal_proofs_sympy(self):
+        res = prove_code_travail.run_all_formal_proofs(cache_path=Path("__nonexistent__"))
+        self.assertEqual(res["proofs_total"], 6)
+        self.assertEqual(res["proofs_verified"], 6)
+        self.assertIn("theorem l1235_3_cumul_unsat_2ans", res["lean4_source"])
+        self.assertIn("theorem l1221_25_prevenance_4mois_unsat", res["lean4_source"])
+        self.assertIn("theorem l1244_3_1_carence_non_monotone", res["lean4_source"])
 
 
 if __name__ == "__main__":

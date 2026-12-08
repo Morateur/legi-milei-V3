@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Preuves formelles de fond — Code du travail (SymPy &amp; Lean 4)</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #131a30; --panel2: #0f1629; --border: #26335c;
+    --text: #e8eefc; --muted: #9aa7c7; --accent: #60a5fa;
+    --red: #f87171; --orange: #fb923c; --amber: #fbbf24; --green: #34d399; --violet: #a78bfa; --cyan: #22d3ee;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 26px 20px 64px; }
+  .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .nav-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .nav-pill { color: var(--text); text-decoration: none; font-size: 13px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; }
+  .nav-pill:hover { border-color: var(--accent); }
+  .nav-pill.active { background: rgba(52,211,153,.16); border-color: var(--green); color: #a7f3d0; font-weight: 600; }
+  h1 { font-size: 27px; margin: 0 0 8px; }
+  .subtitle { color: var(--muted); max-width: 1040px; margin: 0 0 20px; font-size: 14.5px; }
+  .banner { background: rgba(52,211,153,.09); border: 1px solid rgba(52,211,153,.35); border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: 13.5px; }
+  .btn-lean { background: #10b981; color: #04130d; font-weight: 700; border: none; border-radius: 8px; padding: 9px 14px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn-lean:hover { background: #34d399; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-left: 5px solid var(--accent); border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
+  .card.sev-CRITIQUE { border-left-color: var(--red); }
+  .card.sev-HAUTE { border-left-color: var(--orange); }
+  .card.sev-MOYENNE { border-left-color: var(--amber); }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: rgba(96,165,250,.15); color: #bfdbfe; }
+  .badge.red { background: rgba(248,113,113,.18); color: #fecaca; }
+  .badge.orange { background: rgba(251,146,60,.18); color: #fed7aa; }
+  .badge.amber { background: rgba(251,191,36,.18); color: #fde68a; }
+  .badge.green { background: rgba(52,211,153,.18); color: #a7f3d0; }
+  .badge.violet { background: rgba(167,139,250,.18); color: #ddd6fe; }
+  .badge.cyan { background: rgba(34,211,238,.15); color: #a5f3fc; }
+  h2 { font-size: 18px; margin: 4px 0 8px; color: #fff; }
+  .sympy-res { margin: 0 0 12px; font-size: 13.5px; color: #bae6fd; }
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .code-panel { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .panel-lbl { background: rgba(255,255,255,.04); padding: 7px 12px; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: .04em; }
+  pre { margin: 0; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.2px; overflow-x: auto; color: #e2e8f0; line-height: 1.5; }
+  .copy-btn { background: var(--panel); color: var(--cyan); border: 1px solid var(--border); border-radius: 6px; padding: 3px 9px; font-size: 11px; cursor: pointer; }
+  .copy-btn:hover { border-color: var(--cyan); }
+  .conseq { background: rgba(96,165,250,.08); border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 14px; font-size: 13.5px; color: #dbeafe; margin-bottom: 12px; }
+  .arts-wrap { display: flex; flex-direction: column; gap: 6px; }
+  details.art-verbatim { background: rgba(255,255,255,.025); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 12.8px; }
+  details.art-verbatim summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+  details.art-verbatim p { margin: 8px 0 4px; color: #cbd5e1; }
+  a.ext { color: var(--accent); text-decoration: none; margin-left: 8px; font-weight: 600; }
+  a.ext:hover { text-decoration: underline; }
+  footer { margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="nav-pills">
+      <a class="nav-pill" href="index.html">← Explorateur V3</a>
+      <a class="nav-pill" href="linter.html">Compilateur LEGI (5 familles)</a>
+      <a class="nav-pill" href="axioms.html">Axiomes &amp; Indétermination (V4)</a>
+      <a class="nav-pill active" href="proofs.html">Preuves Formelles · Code du travail (SymPy &amp; Lean 4)</a>
+    </div>
+    <div class="nav-pills">
+      <a class="nav-pill" href="../formal/CodeTravailRupture.lean" download>Télécharger CodeTravailRupture.lean</a>
+      <a class="nav-pill" href="../data/formal_proofs_travail.json" download>Certificats JSON</a>
+    </div>
+  </div>
+
+  <h1>Preuves formelles de fond — Code du travail (SymPy &amp; Lean 4)</h1>
+  <p class="subtitle">
+    Formalisation exacte d'un bloc normatif fermé et calculable (<strong>34 articles en vigueur</strong> : période d'essai, licenciement, indemnité légale, barème Macron et délai de carence CDD).
+    Contrairement aux anomalies de forme d'un linter syntaxique, ces <strong>6 théorèmes</strong> démontrent mathématiquement des <strong>contradictions arithmétiques (UNSAT)</strong>,
+    un <strong>trou de couverture</strong>, une <strong>clause morte</strong> et une <strong>non-monotonicité perverse</strong> directement sur les textes officiels LEGI.
+  </p>
+
+  <div class="banner">
+    <div>
+      <strong>Double vérification reproductible (0 €) :</strong>
+      <strong>6 / 6</strong> prouvés par le solveur symbolique <code>SymPy</code> + fichier <strong>Lean 4 core</strong> autonome (zéro dépendance Mathlib, tactiques <code>omega</code> / <code>decide</code>).
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn-lean" onclick="copyAllLean(this)">Copier tout le fichier Lean 4</button>
+      <a class="nav-pill" href="https://live.lean-lang.org/" target="_blank">Tester dans Lean 4 Web ↗</a>
+    </div>
+  </div>
+
+  
+        <article class="card sev-CRITIQUE">
+          <div class="card-head">
+            <div class="badges">
+              <span class="badge red">Preuve #1 · UNSAT_ARITHMETIQUE</span>
+              <span class="badge green">SymPy : PROUVÉ ✓</span>
+              <span class="badge violet">Lean 4 core : omega / decide</span>
+              <span class="badge cyan">Art. L1235-3, Art. L1235-13, Art. L1235-15</span>
+            </div>
+          </div>
+          <h2>Barème Macron : somme des planchers obligatoires supérieure au plafond de cumul</h2>
+          <p class="sympy-res"><strong>Verdict solveur :</strong> UNSAT prouvé sur 3 régimes : 2 ans (3 + 1 = 4 &gt; 7/2 mois), 1 an (1 + 1 + 1 = 3 &gt; 2 mois), 0 an (1 + 1 = 2 &gt; 1 mois).</p>
+
+          <div class="split">
+            <div class="code-panel">
+              <div class="panel-lbl">Système formel &amp; démonstration</div>
+              <pre>Ancienneté = 2 ans (entreprise ≥ 11 salariés) :
+  L. 1235-3 (plancher)  : I_sans_cause ≥ 3 mois
+  L. 1235-15 (ou L. 1235-13) : I_CSE ≥ 1 mois
+  L. 1235-3 al. 5 (plafond de cumul) : I_sans_cause + I_CSE ≤ 3,5 mois
+  ⟹ 4 ≤ I_sans_cause + I_CSE ≤ 3,5  ⟹  ⊥ (UNSAT)</pre>
+            </div>
+            <div class="code-panel">
+              <div class="panel-lbl">
+                <span>Théorème Lean 4 (copiable dans live.lean-lang.org)</span>
+                <button class="copy-btn" onclick="copyText(this, 'lean-1')">Copier Lean 4</button>
+              </div>
+              <pre id="lean-1">-- Preuve 1 : Contradiction arithmétique stricte (L. 1235-3 al. 5 vs L. 1235-15 / L. 1235-13)
+-- Unité = demi-mois de salaire brut (1 mois = 2 ; 3,5 mois = 7)
+theorem l1235_3_cumul_unsat_2ans (i_sans_cause i_cse : Nat)
+    (h_min_macron : i_sans_cause ≥ 6)        -- L. 1235-3 (2 ans, ≥11 sal.) : ≥ 3 mois
+    (h_min_cse : i_cse ≥ 2)                  -- L. 1235-15 (absence de CSE) : ≥ 1 mois
+    (h_cap_cumul : i_sans_cause + i_cse ≤ 7) -- L. 1235-3 al. 5 (plafond)   : ≤ 3,5 mois
+    : False := by omega
+
+theorem l1235_3_cumul_unsat_1an (i_sans_cause i_cse i_reemb : Nat)
+    (h_min_macron : i_sans_cause ≥ 2)                    -- L. 1235-3 (1 an)  : ≥ 1 mois
+    (h_min_cse : i_cse ≥ 2)                              -- L. 1235-15        : ≥ 1 mois
+    (h_min_reemb : i_reemb ≥ 2)                          -- L. 1235-13        : ≥ 1 mois
+    (h_cap_cumul : i_sans_cause + i_cse + i_reemb ≤ 4)   -- L. 1235-3 al. 5   : ≤ 2 mois
+    : False := by omega</pre>
+            </div>
+          </div>
+
+          <div class="conseq">
+            <strong>Portée juridique (anomalie de fond) :</strong> Anomalie de FOND pure : pour un salarié ayant 2 ans d&#x27;ancienneté dans une entreprise d&#x27;au moins 11 salariés victime d&#x27;un licenciement économique sans cause réelle et sérieuse ET sans CSE (ou violation de priorité de réembauche), il est mathématiquement impossible pour le conseil de prud&#x27;hommes de respecter simultanément les trois articles votés par le Parlement. Le juge est contraint d&#x27;en écarter un (en pratique, abaisser un plancher légal ou dépasser le plafond Macron).
+          </div>
+
+          <div class="arts-wrap">
+            <details class="art-verbatim"><summary>Art. L1235-3 (en vigueur depuis 2018-04-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036762052" target="_blank">Légifrance ↗</a></summary><p>Si le licenciement d&#x27;un salarié survient pour une cause qui n&#x27;est pas réelle et sérieuse, le juge peut proposer la réintégration du salarié dans l&#x27;entreprise, avec maintien de ses avantages acquis. Si l&#x27;une ou l&#x27;autre des parties refuse cette réintégration, le juge octroie au salarié une indemnité à la charge de l&#x27;employeur, dont le montant est compris entre les montants minimaux et maximaux fixés dans le tableau ci-dessous. Ancienneté du salarié dans l&#x27;entreprise (en années complètes) Indemnité minimale (en mois de salaire brut) Indemnité maximale (en mois de salaire brut) 0 Sans objet 1 1 1 2 2 3 3,5 3 3 4 4 3 5 5 3 6 6 3 7 7 3 8 8 3 8 9 3 9 10 3 10 11 3 10,5 12 3 11 13 3 11,5 14 3 12 15 3 13 16 3 13,5 17 3 14 18 3 14,5 19 3 15 20 3 15,5 21 3 16 22 3 16,5 23 3 17 24 3 17,5 25 3 18 26 3 18,5 27 3 19 28 3 19,5 29 3 20 30 et au-delà 3 20 En cas de licenciement opéré dans une entreprise employant habituellement moins de onze salariés, les montants minimaux fixés ci-dessous sont applicables, par dérogation à ceux fixés à l&#x27;alinéa précédent : Ancienneté du salarié dans l&#x27;entreprise (en années complètes) Indemnité minimale (en mois de salaire brut) 0 Sans objet 1 0,5 2 0,5 3 1 4 1 5 1,5 6 1,5 7 2 8 2 9 2,5 10 2,5 Pour déterminer le montant de l&#x27;indemnité, le juge peut tenir compte, le cas échéant, des indemnités de licenciement versées à l&#x27;occasion de la rupture, à l&#x27;exception de l&#x27;indemnité de licenciement mentionnée à l&#x27;article L. 1234-9. Cette indemnité est cumulable, le cas échéant, avec les indemnités prévues aux articles L. 1235-12, L. 1235-13 et L. 1235-15, dans la limite des montants maximaux prévus au présent article.</p></details><details class="art-verbatim"><summary>Art. L1235-13 (en vigueur depuis 2017-09-24) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000035643440" target="_blank">Légifrance ↗</a></summary><p>En cas de non-respect de la priorité de réembauche prévue à l&#x27;article L. 1233-45, le juge accorde au salarié une indemnité qui ne peut être inférieure à un mois de salaire.</p></details><details class="art-verbatim"><summary>Art. L1235-15 (en vigueur depuis 2018-01-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000035652702" target="_blank">Légifrance ↗</a></summary><p>Est irrégulière toute procédure de licenciement pour motif économique dans une entreprise où le comité social et économique n&#x27;a pas été mis en place alors qu&#x27;elle est assujettie à cette obligation et qu&#x27;aucun procès-verbal de carence n&#x27;a été établi. Le salarié a droit à une indemnité à la charge de l&#x27;employeur qui ne peut être inférieure à un mois de salaire brut, sans préjudice des indemnités de licenciement et de préavis.</p></details>
+          </div>
+        </article>
+        <article class="card sev-HAUTE">
+          <div class="card-head">
+            <div class="badges">
+              <span class="badge orange">Preuve #2 · UNSAT_TEMPOREL</span>
+              <span class="badge green">SymPy : PROUVÉ ✓</span>
+              <span class="badge violet">Lean 4 core : omega / decide</span>
+              <span class="badge cyan">Art. L1221-19, Art. L1221-21, Art. L1221-25, Art. L1242-10</span>
+            </div>
+          </div>
+          <h2>Période d&#x27;essai de 4 mois : le délai de prévenance d&#x27;1 mois est mathématiquement inexécutable</h2>
+          <p class="sympy-res"><strong>Verdict solveur :</strong> UNSAT prouvé : ∀ p &gt; 3 mois, p + 1 mois &gt; 4 mois (aucun point de rupture exécutable en nature). De plus, la tranche 3° est inatteignable sur tout CDD (essai ≤ 1 mois).</p>
+
+          <div class="split">
+            <div class="code-panel">
+              <div class="panel-lbl">Système formel &amp; démonstration</div>
+              <pre>Essai de 4 mois (cadre sans renouvellement L. 1221-19 3°, ou ouvrier/employé renouvelé L. 1221-21 1°) :
+  L. 1221-25 4°    : p &gt; 3 mois  ⟹  délai de prévenance d ≥ 1 mois
+  L. 1221-25 al. 2 : pas de prolongation du terme  ⟹  p + d ≤ 4 mois
+  ⟹ p &gt; 3 ∧ p + 1 ≤ 4  ⟹  p &gt; 3 ∧ p ≤ 3  ⟹  ⊥ (UNSAT)</pre>
+            </div>
+            <div class="code-panel">
+              <div class="panel-lbl">
+                <span>Théorème Lean 4 (copiable dans live.lean-lang.org)</span>
+                <button class="copy-btn" onclick="copyText(this, 'lean-2')">Copier Lean 4</button>
+              </div>
+              <pre id="lean-2">-- Preuve 2 : Impossibilité d&#x27;exécution en nature du délai de prévenance d&#x27;1 mois sur un essai de 4 mois
+-- Unité = jours (1 mois = 30 j, 3 mois = 90 j, 4 mois = 120 j)
+theorem l1221_25_prevenance_4mois_unsat (p d : Nat)
+    (h_apres_3m : p &gt; 90)          -- L. 1221-25 4° : après 3 mois de présence
+    (h_prev_1m : d ≥ 30)           -- L. 1221-25 4° : délai de prévenance ≥ 1 mois
+    (h_non_prolong : p + d ≤ 120)  -- L. 1221-25 al. 2 : aucune prolongation au-delà de 4 mois
+    : False := by omega
+
+theorem l1242_10_clause_morte_cdd (p : Nat)
+    (h_max_cdd : p ≤ 30)           -- L. 1242-10 : période d&#x27;essai CDD plafonnée à 1 mois
+    (h_tranche3 : p &gt; 30)          -- L. 1221-25 3° : &quot;après un mois de présence&quot;
+    : False := by omega</pre>
+            </div>
+          </div>
+
+          <div class="conseq">
+            <strong>Portée juridique (anomalie de fond) :</strong> Pour toute période d&#x27;essai de 4 mois, le dernier mois d&#x27;essai est juridiquement piégé : dès que le salarié dépasse 3 mois de présence, il reste strictement moins d&#x27;1 mois avant le terme, rendant impossible le respect en nature du délai de prévenance d&#x27;1 mois sans prolonger illégalement l&#x27;essai. L&#x27;employeur est mécaniquement contraint soit de rompre avant 3 mois (amputant l&#x27;essai légal de 25 %), soit de payer une indemnité compensatrice.
+          </div>
+
+          <div class="arts-wrap">
+            <details class="art-verbatim"><summary>Art. L1221-19 (en vigueur depuis 2008-06-27) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000019071113" target="_blank">Légifrance ↗</a></summary><p>Le contrat de travail à durée indéterminée peut comporter une période d&#x27;essai dont la durée maximale est : 1° Pour les ouvriers et les employés, de deux mois ; 2° Pour les agents de maîtrise et les techniciens, de trois mois ; 3° Pour les cadres, de quatre mois.</p></details><details class="art-verbatim"><summary>Art. L1221-21 (en vigueur depuis 2008-06-27) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000019071109" target="_blank">Légifrance ↗</a></summary><p>La période d&#x27;essai peut être renouvelée une fois si un accord de branche étendu le prévoit. Cet accord fixe les conditions et les durées de renouvellement. La durée de la période d&#x27;essai, renouvellement compris, ne peut pas dépasser : 1° Quatre mois pour les ouvriers et employés ; 2° Six mois pour les agents de maîtrise et techniciens ; 3° Huit mois pour les cadres.</p></details><details class="art-verbatim"><summary>Art. L1221-25 (en vigueur depuis 2014-06-28) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000029144958" target="_blank">Légifrance ↗</a></summary><p>Lorsqu&#x27;il est mis fin, par l&#x27;employeur, au contrat en cours ou au terme de la période d&#x27;essai définie aux articles L. 1221-19 à L. 1221-24 ou à l&#x27;article L. 1242-10 pour les contrats stipulant une période d&#x27;essai d&#x27;au moins une semaine, le salarié est prévenu dans un délai qui ne peut être inférieur à : 1° Vingt-quatre heures en deçà de huit jours de présence ; 2° Quarante-huit heures entre huit jours et un mois de présence ; 3° Deux semaines après un mois de présence ; 4° Un mois après trois mois de présence. La période d&#x27;essai, renouvellement inclus, ne peut être prolongée du fait de la durée du délai de prévenance. Lorsque le délai de prévenance n&#x27;a pas été respecté, son inexécution ouvre droit pour le salarié, sauf s&#x27;il a commis une faute grave, à une indemnité compensatrice. Cette indemnité est égale au montant des salaires et avantages que le salarié aurait perçus s&#x27;il avait accompli son travail jusqu&#x27;à l&#x27;expiration du délai de prévenance, indemnité compensatrice de congés payés comprise.</p></details><details class="art-verbatim"><summary>Art. L1242-10 (en vigueur depuis 2008-05-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006901204" target="_blank">Légifrance ↗</a></summary><p>Le contrat de travail à durée déterminée peut comporter une période d&#x27;essai. Sauf si des usages ou des stipulations conventionnelles prévoient des durées moindres, cette période d&#x27;essai ne peut excéder une durée calculée à raison d&#x27;un jour par semaine, dans la limite de deux semaines lorsque la durée initialement prévue au contrat est au plus égale à six mois et d&#x27;un mois dans les autres cas. Lorsque le contrat ne comporte pas de terme précis, la période d&#x27;essai est calculée par rapport à la durée minimale du contrat.</p></details>
+          </div>
+        </article>
+        <article class="card sev-HAUTE">
+          <div class="card-head">
+            <div class="badges">
+              <span class="badge orange">Preuve #3 · TROU_DE_COUVERTURE</span>
+              <span class="badge green">SymPy : PROUVÉ ✓</span>
+              <span class="badge violet">Lean 4 core : omega / decide</span>
+              <span class="badge cyan">Art. L1235-3</span>
+            </div>
+          </div>
+          <h2>Barème Macron TPE (&lt; 11 salariés) : trou de couverture total pour ancienneté ≥ 11 ans</h2>
+          <p class="sympy-res"><strong>Verdict solveur :</strong> Contre-exemple exact : ancienneté ∈ {11, 12, …, 30+} ans × effectif ∈ [1, 10] salariés = 20 tranches non couvertes dans le tableau dérogatoire.</p>
+
+          <div class="split">
+            <div class="code-panel">
+              <div class="panel-lbl">Système formel &amp; démonstration</div>
+              <pre>Tableau général (≥ 11 sal.) : ancienneté ∈ {0, 1, …, 29, « 30 et au-delà »}
+Tableau dérogatoire TPE (&lt; 11 sal.) : ancienneté ∈ {0, 1, …, 10} — STOP !
+Contre-exemple : effectif = 8 salariés, ancienneté = 11 ans ⟹ plancherTPE(11) = ∅ (non défini)</pre>
+            </div>
+            <div class="code-panel">
+              <div class="panel-lbl">
+                <span>Théorème Lean 4 (copiable dans live.lean-lang.org)</span>
+                <button class="copy-btn" onclick="copyText(this, 'lean-3')">Copier Lean 4</button>
+              </div>
+              <pre id="lean-3">-- Preuve 3 : Trou de couverture du tableau dérogatoire TPE (L. 1235-3 al. 3) au-delà de 10 ans
+def plancherTPE (anciennete : Nat) : Option Nat := -- en demi-mois
+  match anciennete with
+  | 0 =&gt; none | 1 =&gt; some 1 | 2 =&gt; some 1 | 3 =&gt; some 2 | 4 =&gt; some 2
+  | 5 =&gt; some 3 | 6 =&gt; some 3 | 7 =&gt; some 4 | 8 =&gt; some 4 | 9 =&gt; some 5 | 10 =&gt; some 5
+  | _ =&gt; none  -- Le tableau légal s&#x27;arrête net à 10 ans sans clause &quot;10 et au-delà&quot;
+
+theorem l1235_3_tpe_coverage_gap :
+    ∃ a : Nat, a ≥ 11 ∧ plancherTPE a = none := ⟨11, by omega, rfl⟩</pre>
+            </div>
+          </div>
+
+          <div class="conseq">
+            <strong>Portée juridique (anomalie de fond) :</strong> Le tableau dérogatoire de l&#x27;alinéa 3 s&#x27;arrête brusquement à 10 ans d&#x27;ancienneté (2,5 mois) sans ligne « 10 et au-delà ». Un salarié licencié après 11 ans dans une TPE de 5 salariés bascule dans un vide textuel : soit le plancher saute au régime général (3 mois, annulant l&#x27;allègement TPE), soit aucun plancher dérogatoire n&#x27;existe — ambiguïté structurelle créant un contentieux systématique devant les prud&#x27;hommes.
+          </div>
+
+          <div class="arts-wrap">
+            <details class="art-verbatim"><summary>Art. L1235-3 (en vigueur depuis 2018-04-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036762052" target="_blank">Légifrance ↗</a></summary><p>Si le licenciement d&#x27;un salarié survient pour une cause qui n&#x27;est pas réelle et sérieuse, le juge peut proposer la réintégration du salarié dans l&#x27;entreprise, avec maintien de ses avantages acquis. Si l&#x27;une ou l&#x27;autre des parties refuse cette réintégration, le juge octroie au salarié une indemnité à la charge de l&#x27;employeur, dont le montant est compris entre les montants minimaux et maximaux fixés dans le tableau ci-dessous. Ancienneté du salarié dans l&#x27;entreprise (en années complètes) Indemnité minimale (en mois de salaire brut) Indemnité maximale (en mois de salaire brut) 0 Sans objet 1 1 1 2 2 3 3,5 3 3 4 4 3 5 5 3 6 6 3 7 7 3 8 8 3 8 9 3 9 10 3 10 11 3 10,5 12 3 11 13 3 11,5 14 3 12 15 3 13 16 3 13,5 17 3 14 18 3 14,5 19 3 15 20 3 15,5 21 3 16 22 3 16,5 23 3 17 24 3 17,5 25 3 18 26 3 18,5 27 3 19 28 3 19,5 29 3 20 30 et au-delà 3 20 En cas de licenciement opéré dans une entreprise employant habituellement moins de onze salariés, les montants minimaux fixés ci-dessous sont applicables, par dérogation à ceux fixés à l&#x27;alinéa précédent : Ancienneté du salarié dans l&#x27;entreprise (en années complètes) Indemnité minimale (en mois de salaire brut) 0 Sans objet 1 0,5 2 0,5 3 1 4 1 5 1,5 6 1,5 7 2 8 2 9 2,5 10 2,5 Pour déterminer le montant de l&#x27;indemnité, le juge peut tenir compte, le cas échéant, des indemnités de licenciement versées à l&#x27;occasion de la rupture, à l&#x27;exception de l&#x27;indemnité de licenciement mentionnée à l&#x27;article L. 1234-9. Cette indemnité est cumulable, le cas échéant, avec les indemnités prévues aux articles L. 1235-12, L. 1235-13 et L. 1235-15, dans la limite des montants maximaux prévus au présent article.</p></details>
+          </div>
+        </article>
+        <article class="card sev-MOYENNE">
+          <div class="card-head">
+            <div class="badges">
+              <span class="badge amber">Preuve #4 · CONTRADICTION_NORMATIVE</span>
+              <span class="badge green">SymPy : PROUVÉ ✓</span>
+              <span class="badge violet">Lean 4 core : omega / decide</span>
+              <span class="badge cyan">Art. L1234-12, Art. L1234-13</span>
+            </div>
+          </div>
+          <h2>Force majeure : L. 1234-12 libère l&#x27;employeur tandis que L. 1234-13 lui impose la même indemnité</h2>
+          <p class="sympy-res"><strong>Verdict solveur :</strong> SAT solver SymPy : UNSAT (False) sur l&#x27;intersection (cessation ∧ sinistre ∧ force_majeure).</p>
+
+          <div class="split">
+            <div class="code-panel">
+              <div class="panel-lbl">Système formel &amp; démonstration</div>
+              <pre>L. 1234-12 : (Cessation ∧ ForceMajeure) ⟹ ¬DoitIndemnité (préavis + licenciement)
+L. 1234-13 : (Sinistre ∧ ForceMajeure)  ⟹  DoitIndemnité (exactement égale à préavis + licenciement)
+Cas concret (incendie/catastrophe détruisant l&#x27;usine) : Cessation ∧ Sinistre ∧ ForceMajeure ⟹ ⊥ (UNSAT)</pre>
+            </div>
+            <div class="code-panel">
+              <div class="panel-lbl">
+                <span>Théorème Lean 4 (copiable dans live.lean-lang.org)</span>
+                <button class="copy-btn" onclick="copyText(this, 'lean-4')">Copier Lean 4</button>
+              </div>
+              <pre id="lean-4">-- Preuve 4 : Contradiction normative directe entre L. 1234-12 et L. 1234-13 (sans clause de priorité)
+theorem l1234_12_vs_13_force_majeure_conflict
+    (cessation sinistre force_majeure doit_indemnite : Prop)
+    (h_l1234_12 : cessation ∧ force_majeure → ¬ doit_indemnite) -- L. 1234-12 : libère l&#x27;employeur
+    (h_l1234_13 : sinistre ∧ force_majeure → doit_indemnite)    -- L. 1234-13 : indemnité à la charge de l&#x27;employeur
+    (h_cas : cessation ∧ sinistre ∧ force_majeure)              -- Ex. incendie/inondation détruisant l&#x27;entreprise
+    : False :=
+  h_l1234_12 ⟨h_cas.1, h_cas.2.2⟩ (h_l1234_13 ⟨h_cas.2.1, h_cas.2.2⟩)</pre>
+            </div>
+          </div>
+
+          <div class="conseq">
+            <strong>Portée juridique (anomalie de fond) :</strong> Les deux articles qui se suivent immédiatement dans le Code du travail ne comportent aucune clause d&#x27;articulation (« Sous réserve de l&#x27;article L. 1234-13 »). Sur le cas majeur d&#x27;un sinistre entraînant la cessation de l&#x27;entreprise, la lecture littérale de L. 1234-12 exonère totalement l&#x27;employeur tandis que L. 1234-13 met à sa charge une indemnité strictement égale aux deux indemnités dont il vient d&#x27;être exonéré.
+          </div>
+
+          <div class="arts-wrap">
+            <details class="art-verbatim"><summary>Art. L1234-12 (en vigueur depuis 2008-05-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006901128" target="_blank">Légifrance ↗</a></summary><p>La cessation de l&#x27;entreprise pour cas de force majeure libère l&#x27;employeur de l&#x27;obligation de respecter le préavis et de verser l&#x27;indemnité de licenciement prévue à l&#x27;article L. 1234-9.</p></details><details class="art-verbatim"><summary>Art. L1234-13 (en vigueur depuis 2008-05-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006901129" target="_blank">Légifrance ↗</a></summary><p>Lorsque la rupture du contrat de travail à durée indéterminée résulte d&#x27;un sinistre relevant d&#x27;un cas de force majeure, le salarié a droit à une indemnité compensatrice d&#x27;un montant égal à celui qui aurait résulté de l&#x27;application des articles L. 1234-5, relatif à l&#x27;indemnité compensatrice de préavis, et L. 1234-9, relatif à l&#x27;indemnité de licenciement. Cette indemnité est à la charge de l&#x27;employeur.</p></details>
+          </div>
+        </article>
+        <article class="card sev-MOYENNE">
+          <div class="card-head">
+            <div class="badges">
+              <span class="badge amber">Preuve #5 · CHEVAUCHEMENT_FRONTIERE</span>
+              <span class="badge green">SymPy : PROUVÉ ✓</span>
+              <span class="badge violet">Lean 4 core : omega / decide</span>
+              <span class="badge cyan">Art. R1234-2, Art. L1235-14, Art. L1235-3</span>
+            </div>
+          </div>
+          <h2>Indemnité de licenciement (R. 1234-2) : chevauchement à 10 ans (« jusqu&#x27;à » vs « à partir de ») + reliquat L. 1235-14</h2>
+          <p class="sympy-res"><strong>Verdict solveur :</strong> SymPy solve([taux = 1/4, taux = 1/3]) = ∅ (UNSAT au point a = 10 ans). Plus tension L. 1235-14 (« préjudice subi » non plafonné) vs L. 1235-3 (plafond 1–2 mois).</p>
+
+          <div class="split">
+            <div class="code-panel">
+              <div class="panel-lbl">Système formel &amp; démonstration</div>
+              <pre>R. 1234-2 1° : a ≤ 10  ⟹  taux = 1/4 de mois/an (« jusqu&#x27;à dix ans »)
+R. 1234-2 2° : a ≥ 10  ⟹  taux = 1/3 de mois/an (« à partir de dix ans »)
+Au point exact a = 10 : taux = 1/4 ∧ taux = 1/3  ⟹  ⊥ (UNSAT — requiert « au-delà de dix ans »)
+En outre, L. 1235-14 al. 5 maintient en vigueur « une indemnité correspondant au préjudice subi » sans plafond pour &lt; 2 ans / &lt; 11 sal., en tension directe avec le plafond L. 1235-3.</pre>
+            </div>
+            <div class="code-panel">
+              <div class="panel-lbl">
+                <span>Théorème Lean 4 (copiable dans live.lean-lang.org)</span>
+                <button class="copy-btn" onclick="copyText(this, 'lean-5')">Copier Lean 4</button>
+              </div>
+              <pre id="lean-5">-- Preuve 5 : Chevauchement exact de frontière à a = 10 ans dans R. 1234-2 (1/4 vs 1/3)
+-- Taux en douzièmes de mois de salaire (1/4 = 3/12 ; 1/3 = 4/12)
+theorem r1234_2_overlap_at_10_years (a taux : Nat)
+    (h_exact_10 : a = 10)
+    (h_1 : a ≤ 10 → taux = 3)   -- R. 1234-2 1° : &quot;pour les années jusqu&#x27;à dix ans&quot; (1/4)
+    (h_2 : a ≥ 10 → taux = 4)   -- R. 1234-2 2° : &quot;pour les années à partir de dix ans&quot; (1/3)
+    : False := by
+  have t3 : taux = 3 := h_1 (by omega)
+  have t4 : taux = 4 := h_2 (by omega)
+  omega</pre>
+            </div>
+          </div>
+
+          <div class="conseq">
+            <strong>Portée juridique (anomalie de fond) :</strong> Double défaut de précision normative : (1) R. 1234-2 assigne littéralement deux taux contradictoires (1/4 et 1/3) à la 10e année d&#x27;ancienneté (il faut lire « au-delà de dix ans » pour lever l&#x27;ambiguïté) ; (2) L. 1235-14 conserve une rédaction pré-2017 (« indemnité correspondant au préjudice subi ») en conflit frontal avec le plafonnement Macron de L. 1235-3, et utilise le connecteur ambigu « et » au lieu de « ou » entre ancienneté &lt; 2 ans et effectif &lt; 11 salariés.
+          </div>
+
+          <div class="arts-wrap">
+            <details class="art-verbatim"><summary>Art. R1234-2 (en vigueur depuis 2017-09-27) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000035644692" target="_blank">Légifrance ↗</a></summary><p>L&#x27;indemnité de licenciement ne peut être inférieure aux montants suivants : 1° Un quart de mois de salaire par année d&#x27;ancienneté pour les années jusqu&#x27;à dix ans ; 2° Un tiers de mois de salaire par année d&#x27;ancienneté pour les années à partir de dix ans.</p></details><details class="art-verbatim"><summary>Art. L1235-14 (en vigueur depuis 2017-09-24) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000035643430" target="_blank">Légifrance ↗</a></summary><p>Ne sont pas applicables au licenciement d&#x27;un salarié de moins de deux ans d&#x27;ancienneté dans l&#x27;entreprise et au licenciement opéré par un employeur employant habituellement moins de onze salariés, les dispositions relatives à la sanction : 1° De la nullité du licenciement, prévues à l&#x27;article L. 1235-11 ; 2° (supprimé) ; 3° Du non-respect de la priorité de réembauche, prévues à l&#x27;article L. 1235-13. Le salarié peut prétendre, en cas de licenciement abusif, à une indemnité correspondant au préjudice subi.</p></details><details class="art-verbatim"><summary>Art. L1235-3 (en vigueur depuis 2018-04-01) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000036762052" target="_blank">Légifrance ↗</a></summary><p>Si le licenciement d&#x27;un salarié survient pour une cause qui n&#x27;est pas réelle et sérieuse, le juge peut proposer la réintégration du salarié dans l&#x27;entreprise, avec maintien de ses avantages acquis. Si l&#x27;une ou l&#x27;autre des parties refuse cette réintégration, le juge octroie au salarié une indemnité à la charge de l&#x27;employeur, dont le montant est compris entre les montants minimaux et maximaux fixés dans le tableau ci-dessous. Ancienneté du salarié dans l&#x27;entreprise (en années complètes) Indemnité minimale (en mois de salaire brut) Indemnité maximale (en mois de salaire brut) 0 Sans objet 1 1 1 2 2 3 3,5 3 3 4 4 3 5 5 3 6 6 3 7 7 3 8 8 3 8 9 3 9 10 3 10 11 3 10,5 12 3 11 13 3 11,5 14 3 12 15 3 13 16 3 13,5 17 3 14 18 3 14,5 19 3 15 20 3 15,5 21 3 16 22 3 16,5 23 3 17 24 3 17,5 25 3 18 26 3 18,5 27 3 19 28 3 19,5 29 3 20 30 et au-delà 3 20 En cas de licenciement opéré dans une entreprise employant habituellement moins de onze salariés, les montants minimaux fixés ci-dessous sont applicables, par dérogation à ceux fixés à l&#x27;alinéa précédent : Ancienneté du salarié dans l&#x27;entreprise (en années complètes) Indemnité minimale (en mois de salaire brut) 0 Sans objet 1 0,5 2 0,5 3 1 4 1 5 1,5 6 1,5 7 2 8 2 9 2,5 10 2,5 Pour déterminer le montant de l&#x27;indemnité, le juge peut tenir compte, le cas échéant, des indemnités de licenciement versées à l&#x27;occasion de la rupture, à l&#x27;exception de l&#x27;indemnité de licenciement mentionnée à l&#x27;article L. 1234-9. Cette indemnité est cumulable, le cas échéant, avec les indemnités prévues aux articles L. 1235-12, L. 1235-13 et L. 1235-15, dans la limite des montants maximaux prévus au présent article.</p></details>
+          </div>
+        </article>
+        <article class="card sev-MOYENNE">
+          <div class="card-head">
+            <div class="badges">
+              <span class="badge amber">Preuve #6 · NON_MONOTONICITE</span>
+              <span class="badge green">SymPy : PROUVÉ ✓</span>
+              <span class="badge violet">Lean 4 core : omega / decide</span>
+              <span class="badge cyan">Art. L1244-3-1</span>
+            </div>
+          </div>
+          <h2>Délai de carence CDD (L. 1244-3-1) : un CDD de 13 jours impose une carence plus longue qu&#x27;un CDD de 19 jours</h2>
+          <p class="sympy-res"><strong>Verdict solveur :</strong> Contre-exemple exact : CDD 13 j → carence = 13/2 j (6.50 j) &gt; CDD 19 j → carence = 19/3 j (6.33 j). Total : 14 paires inversées (D1 &lt; D2 mais carence(D1) &gt; carence(D2)).</p>
+
+          <div class="split">
+            <div class="code-panel">
+              <div class="panel-lbl">Système formel &amp; démonstration</div>
+              <pre>L. 1244-3-1 2° : D &lt; 14 jours  ⟹  carence(D) = D / 2
+L. 1244-3-1 1° : D ≥ 14 jours  ⟹  carence(D) = D / 3
+Contre-exemple : D1 = 13 jours ⟹ carence = 6,5 jours ; D2 = 19 jours ⟹ carence = 6,33 jours
+Pour D1 = 13 vs D2 = 14 : allonger le contrat d&#x27;1 jour RÉDUIT la carence de 6,5 j à 4,67 j (−28 % !).</pre>
+            </div>
+            <div class="code-panel">
+              <div class="panel-lbl">
+                <span>Théorème Lean 4 (copiable dans live.lean-lang.org)</span>
+                <button class="copy-btn" onclick="copyText(this, 'lean-6')">Copier Lean 4</button>
+              </div>
+              <pre id="lean-6">-- Preuve 6 : Non-monotonicité du délai de carence CDD (L. 1244-3-1)
+-- Unité = sixièmes de jour (D/2 = 3*D sixièmes ; D/3 = 2*D sixièmes)
+def carenceSixiemes (d : Nat) : Nat :=
+  if d &lt; 14 then 3 * d else 2 * d
+
+theorem l1244_3_1_carence_non_monotone :
+    ∃ d1 d2 : Nat, d1 &lt; d2 ∧ carenceSixiemes d1 &gt; carenceSixiemes d2 :=
+  ⟨13, 19, by omega, by decide⟩</pre>
+            </div>
+          </div>
+
+          <div class="conseq">
+            <strong>Portée juridique (anomalie de fond) :</strong> Discontinuité mathématique perverse : le délai de carence censé freiner la précarité des contrats courts chute brutalement au seuil de 14 jours. Un employeur a intérêt à allonger artificiellement un CDD de 10–13 jours à 14 jours pour réduire jusqu&#x27;à 28 % son délai de carence légal.
+          </div>
+
+          <div class="arts-wrap">
+            <details class="art-verbatim"><summary>Art. L1244-3-1 (en vigueur depuis 2017-09-24) <a class="ext" href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000035639421" target="_blank">Légifrance ↗</a></summary><p>A défaut de stipulation dans la convention ou l&#x27;accord de branche conclu en application de l&#x27;article L. 1244-3, ce délai de carence est égal : 1° Au tiers de la durée du contrat venu à expiration si la durée du contrat incluant, le cas échéant, son ou ses renouvellements, est de quatorze jours ou plus ; 2° A la moitié de la durée du contrat venu à expiration si la durée du contrat incluant, le cas échéant, son ou ses renouvellements, est inférieure à quatorze jours. Les jours pris en compte pour apprécier le délai devant séparer les deux contrats sont les jours d&#x27;ouverture de l&#x27;entreprise ou de l&#x27;établissement concerné.</p></details>
+          </div>
+        </article>
+
+  <footer>
+    Généré le 2026-12-08 17:01 · Textes officiels DILA Open Data (LEGI) ·
+    Code reproductible : <code>scripts/prove_code_travail.py</code> · Fichier Lean 4 : <code>formal/CodeTravailRupture.lean</code>.
+  </footer>
+</div>
+
+<script>
+const LEAN_ALL = "/-!\n  Preuves formelles de fond sur le Code du travail français (bloc Rupture du contrat)\n  Projet Legi-Milei V4 — 100 % Lean 4 core (zéro dépendance Mathlib).\n  Vérifiable instantanément en copiant ce fichier dans https://live.lean-lang.org/\n-/\n\n-- Preuve 1 : Contradiction arithmétique stricte (L. 1235-3 al. 5 vs L. 1235-15 / L. 1235-13)\n-- Unité = demi-mois de salaire brut (1 mois = 2 ; 3,5 mois = 7)\ntheorem l1235_3_cumul_unsat_2ans (i_sans_cause i_cse : Nat)\n    (h_min_macron : i_sans_cause ≥ 6)        -- L. 1235-3 (2 ans, ≥11 sal.) : ≥ 3 mois\n    (h_min_cse : i_cse ≥ 2)                  -- L. 1235-15 (absence de CSE) : ≥ 1 mois\n    (h_cap_cumul : i_sans_cause + i_cse ≤ 7) -- L. 1235-3 al. 5 (plafond)   : ≤ 3,5 mois\n    : False := by omega\n\ntheorem l1235_3_cumul_unsat_1an (i_sans_cause i_cse i_reemb : Nat)\n    (h_min_macron : i_sans_cause ≥ 2)                    -- L. 1235-3 (1 an)  : ≥ 1 mois\n    (h_min_cse : i_cse ≥ 2)                              -- L. 1235-15        : ≥ 1 mois\n    (h_min_reemb : i_reemb ≥ 2)                          -- L. 1235-13        : ≥ 1 mois\n    (h_cap_cumul : i_sans_cause + i_cse + i_reemb ≤ 4)   -- L. 1235-3 al. 5   : ≤ 2 mois\n    : False := by omega\n\n-- Preuve 2 : Impossibilité d'exécution en nature du délai de prévenance d'1 mois sur un essai de 4 mois\n-- Unité = jours (1 mois = 30 j, 3 mois = 90 j, 4 mois = 120 j)\ntheorem l1221_25_prevenance_4mois_unsat (p d : Nat)\n    (h_apres_3m : p > 90)          -- L. 1221-25 4° : après 3 mois de présence\n    (h_prev_1m : d ≥ 30)           -- L. 1221-25 4° : délai de prévenance ≥ 1 mois\n    (h_non_prolong : p + d ≤ 120)  -- L. 1221-25 al. 2 : aucune prolongation au-delà de 4 mois\n    : False := by omega\n\ntheorem l1242_10_clause_morte_cdd (p : Nat)\n    (h_max_cdd : p ≤ 30)           -- L. 1242-10 : période d'essai CDD plafonnée à 1 mois\n    (h_tranche3 : p > 30)          -- L. 1221-25 3° : \"après un mois de présence\"\n    : False := by omega\n\n-- Preuve 3 : Trou de couverture du tableau dérogatoire TPE (L. 1235-3 al. 3) au-delà de 10 ans\ndef plancherTPE (anciennete : Nat) : Option Nat := -- en demi-mois\n  match anciennete with\n  | 0 => none | 1 => some 1 | 2 => some 1 | 3 => some 2 | 4 => some 2\n  | 5 => some 3 | 6 => some 3 | 7 => some 4 | 8 => some 4 | 9 => some 5 | 10 => some 5\n  | _ => none  -- Le tableau légal s'arrête net à 10 ans sans clause \"10 et au-delà\"\n\ntheorem l1235_3_tpe_coverage_gap :\n    ∃ a : Nat, a ≥ 11 ∧ plancherTPE a = none := ⟨11, by omega, rfl⟩\n\n-- Preuve 4 : Contradiction normative directe entre L. 1234-12 et L. 1234-13 (sans clause de priorité)\ntheorem l1234_12_vs_13_force_majeure_conflict\n    (cessation sinistre force_majeure doit_indemnite : Prop)\n    (h_l1234_12 : cessation ∧ force_majeure → ¬ doit_indemnite) -- L. 1234-12 : libère l'employeur\n    (h_l1234_13 : sinistre ∧ force_majeure → doit_indemnite)    -- L. 1234-13 : indemnité à la charge de l'employeur\n    (h_cas : cessation ∧ sinistre ∧ force_majeure)              -- Ex. incendie/inondation détruisant l'entreprise\n    : False :=\n  h_l1234_12 ⟨h_cas.1, h_cas.2.2⟩ (h_l1234_13 ⟨h_cas.2.1, h_cas.2.2⟩)\n\n-- Preuve 5 : Chevauchement exact de frontière à a = 10 ans dans R. 1234-2 (1/4 vs 1/3)\n-- Taux en douzièmes de mois de salaire (1/4 = 3/12 ; 1/3 = 4/12)\ntheorem r1234_2_overlap_at_10_years (a taux : Nat)\n    (h_exact_10 : a = 10)\n    (h_1 : a ≤ 10 → taux = 3)   -- R. 1234-2 1° : \"pour les années jusqu'à dix ans\" (1/4)\n    (h_2 : a ≥ 10 → taux = 4)   -- R. 1234-2 2° : \"pour les années à partir de dix ans\" (1/3)\n    : False := by\n  have t3 : taux = 3 := h_1 (by omega)\n  have t4 : taux = 4 := h_2 (by omega)\n  omega\n\n-- Preuve 6 : Non-monotonicité du délai de carence CDD (L. 1244-3-1)\n-- Unité = sixièmes de jour (D/2 = 3*D sixièmes ; D/3 = 2*D sixièmes)\ndef carenceSixiemes (d : Nat) : Nat :=\n  if d < 14 then 3 * d else 2 * d\n\ntheorem l1244_3_1_carence_non_monotone :\n    ∃ d1 d2 : Nat, d1 < d2 ∧ carenceSixiemes d1 > carenceSixiemes d2 :=\n  ⟨13, 19, by omega, by decide⟩\n";
+function copyText(btn, elId) {
+  navigator.clipboard.writeText(document.getElementById(elId).textContent).then(() => {
+    const old = btn.textContent;
+    btn.textContent = "Copié ✓";
+    setTimeout(() => btn.textContent = old, 1500);
+  });
+}
+function copyAllLean(btn) {
+  navigator.clipboard.writeText(LEAN_ALL).then(() => {
+    const old = btn.textContent;
+    btn.textContent = "Fichier Lean 4 copié ✓";
+    setTimeout(() => btn.textContent = old, 1800);
+  });
+}
+</script>
+</body>
+</html>

@@ -348,7 +348,8 @@ def build_linter_dashboard(
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a class="nav-btn" href="index.html">← Explorateur Legi-Milei V3</a>
-    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4) →</a>
+    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4)</a>
+    <a class="nav-btn" href="proofs.html">📐 Preuves Formelles (SymPy &amp; Lean 4)</a>
   </div>
 </header>
 <main>
