@@ -1,0 +1,67 @@
+{
+  "updated_at": "2026-12-08 16:42:49",
+  "codes_scanned": 68,
+  "vigueur_articles_scanned": 159121,
+  "empirical_litigation_multiplier": 2.92,
+  "empirical_decisions_multiplier": 5.34,
+  "empirical_buckets": [
+    {
+      "bucket": "0 (déterminé)",
+      "articles": 62050,
+      "litigated": 4243,
+      "litigated_pct": 6.84,
+      "mean_juri": 1.251,
+      "constit_total": 1810
+    },
+    {
+      "bucket": "1–14 (faible)",
+      "articles": 82301,
+      "litigated": 6095,
+      "litigated_pct": 7.41,
+      "mean_juri": 0.855,
+      "constit_total": 3955
+    },
+    {
+      "bucket": "15–29 (modéré)",
+      "articles": 13847,
+      "litigated": 1583,
+      "litigated_pct": 11.43,
+      "mean_juri": 1.827,
+      "constit_total": 1949
+    },
+    {
+      "bucket": "30–44 (élevé)",
+      "articles": 875,
+      "litigated": 175,
+      "litigated_pct": 20.0,
+      "mean_juri": 6.679,
+      "constit_total": 106
+    },
+    {
+      "bucket": "45–59 (très élevé)",
+      "articles": 45,
+      "litigated": 8,
+      "litigated_pct": 17.78,
+      "mean_juri": 1.533,
+      "constit_total": 11
+    },
+    {
+      "bucket": "60+ (extrême)",
+      "articles": 3,
+      "litigated": 0,
+      "litigated_pct": 0.0,
+      "mean_juri": 0.0,
+      "constit_total": 0
+    }
+  ],
+  "axe1_litigation_factories": 205,
+  "axe1_interpretation_bombs": 46,
+  "axe2_root_axioms_identified": 5382,
+  "axe2_legal_definitions_extracted": 576,
+  "axe2_polymorphic_concepts": 27,
+  "axe3_c1_incompetence_negative": 45,
+  "axe3_c2_sanctions_automatiques": 12,
+  "axe3_c3_derog_reglementaire_loi": 2,
+  "axe3_c4_erosion_axiomes_edges": 19,
+  "axe3_total_vertical_tensions": 78
+}

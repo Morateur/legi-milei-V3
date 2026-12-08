@@ -158,7 +158,10 @@ def build_html_dashboard(
     <h1>Legi-Milei V3 — Explorateur de simplification du droit français</h1>
     <p>Généré le {today} · {len(compact_rows):,} sections classifiées · Coût API cumulé : ${stats['total_spent_usd']:.2f} · Passe 2 frontier : {stats['pass2_sections']:,} sections</p>
   </div>
-  <a class="nav-btn" href="linter.html">🔎 Compilateur LEGI (bugs objectifs &amp; décrets zombies) →</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="nav-btn" href="linter.html">🔎 Compilateur LEGI (5 familles) →</a>
+    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4) →</a>
+  </div>
 </header>
 <main>
   <div class="kpis" id="kpis"></div>

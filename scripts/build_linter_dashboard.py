@@ -346,7 +346,10 @@ def build_linter_dashboard(
     <h1>Compilateur LEGI — 5 familles de bugs objectifs du droit français</h1>
     <p>Généré le {today} · {codes_scanned} codes officiels ({vigueur_scanned:,} articles en vigueur) · Taxonomie 5 familles inspirée de Lexifina · 100 % vérifiable sur Légifrance</p>
   </div>
-  <a class="nav-btn" href="index.html">← Retour à l'explorateur Legi-Milei V3</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="nav-btn" href="index.html">← Explorateur Legi-Milei V3</a>
+    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4) →</a>
+  </div>
 </header>
 <main>
   <div class="intro">

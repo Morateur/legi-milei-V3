@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
-from scripts import audit_coherence, audit_jurisprudence, legi_linter, legi_logic_auditor
+from scripts import audit_coherence, audit_jurisprudence, legi_axioms_analyzer, legi_linter, legi_logic_auditor
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -472,6 +472,71 @@ class TestLegiMileiV2(unittest.TestCase):
         # Contradiction déontique booléenne : obligatoire ET ~obligatoire -> UNSAT
         p4 = legi_logic_auditor.verify_formal_unsat([], ["obligatoire", "~obligatoire"])
         self.assertTrue(p4["is_unsat"])
+
+    def test_axioms_three_axes_and_zero_false_positives(self):
+        arts = [
+            # Axiome racine + définition de "producteur" dans code_consommation (cité par plusieurs articles)
+            {"code_slug": "code_consommation", "art_id": "AX1", "num": "L111-1", "norm_num": "L111-1",
+             "date_debut": "2020-01-01", "section_path": "Dispositions préliminaires > Principes généraux",
+             "text": "Toute personne a droit à une information loyale. Au sens du présent code, on entend par : 1° Producteur : le fabricant d'un bien destiné au consommateur final ou son importateur dans l'Union européenne.",
+             "paragraphs": [
+                 "Toute personne a droit à une information loyale. Au sens du présent code, on entend par :",
+                 "1° Producteur : le fabricant d'un bien destiné au consommateur final ou son importateur dans l'Union européenne.",
+             ]},
+            # Définition divergente de "producteur" dans code_energie
+            {"code_slug": "code_energie", "art_id": "AX2", "num": "R314-1", "norm_num": "R314-1",
+             "date_debut": "2021-01-01", "section_path": "Livre III",
+             "text": "Au sens du présent chapitre, on entend par : 1° \"Producteur\" : l'exploitant d'une centrale de production électrique raccordée au réseau public de distribution.",
+             "paragraphs": [
+                 "Au sens du présent chapitre, on entend par :",
+                 "1° \"Producteur\" : l'exploitant d'une centrale de production électrique raccordée au réseau public de distribution.",
+             ]},
+            # Axe 1 : Usine à contentieux (très flou + fortement jugé)
+            {"code_slug": "code_ceseda", "art_id": "AX3", "num": "L612-2", "norm_num": "L612-2",
+             "date_debut": "2021-01-01", "section_path": "Livre VI",
+             "text": "Sous réserve des conventions internationales et sans préjudice d'un motif légitime, l'autorité peut refuser le délai raisonnable lorsque le comportement constitue une menace grave pour l'ordre public ou une demande manifestement infondée.",
+             "paragraphs": []},
+            # Axe 3 C1 : Incompétence négative (vrai cas) vs clause balai d'application (exclu)
+            {"code_slug": "code_environnement", "art_id": "AX4", "num": "L222-1", "norm_num": "L222-1",
+             "date_debut": "2019-01-01", "section_path": "Livre II",
+             "text": "Pour chaque période quinquennale, un plafond national des émissions de gaz à effet de serre est fixé par décret.",
+             "paragraphs": []},
+            {"code_slug": "code_environnement", "art_id": "AX5", "num": "L222-9", "norm_num": "L222-9",
+             "date_debut": "2019-01-01", "section_path": "Livre II",
+             "text": "Les modalités d'application du présent chapitre sont fixées par décret en Conseil d'Etat.",
+             "paragraphs": []},
+            # Axe 3 C2 : Sanction automatique punitive (vrai cas) vs déchéance du terme civil (exclu)
+            {"code_slug": "code_cgct", "art_id": "AX6", "num": "L2122-16", "norm_num": "L2122-16",
+             "date_debut": "2015-01-01", "section_path": "Livre II",
+             "text": "La révocation emporte de plein droit l'inéligibilité aux fonctions de maire pendant une durée d'un an.",
+             "paragraphs": []},
+            {"code_slug": "code_commerce", "art_id": "AX7", "num": "L511-15", "norm_num": "L511-15",
+             "date_debut": "2000-01-01", "section_path": "Livre V",
+             "text": "Le refus d'acceptation entraîne de plein droit la déchéance du terme aux frais du tiré.",
+             "paragraphs": []},
+            # Axe 3 C3 & C4 : Décret D594-5 dérogeant à L594-3 (sans habilitation) + dérogation à l'axiome L111-1
+            {"code_slug": "code_environnement", "art_id": "AX8", "num": "L594-3", "norm_num": "L594-3",
+             "date_debut": "2016-01-01", "section_path": "Livre V",
+             "text": "Les actifs dédiés au démantèlement des installations nucléaires ne peuvent être affectés à aucune autre fin.",
+             "paragraphs": []},
+            {"code_slug": "code_environnement", "art_id": "AX9", "num": "D594-5", "norm_num": "D594-5",
+             "date_debut": "2020-01-01", "section_path": "Livre V",
+             "text": "Nonobstant les dispositions de l'article L. 594-3 du présent code, l'exploitant peut retirer des actifs.",
+             "paragraphs": []},
+            {"code_slug": "code_consommation", "art_id": "AX10", "num": "L111-9", "norm_num": "L111-9",
+             "date_debut": "2022-01-01", "section_path": "Livre I",
+             "text": "Par dérogation à l'article L. 111-1 du présent code, certains contrats spéciaux sont dispensés d'information.",
+             "paragraphs": []},
+        ]
+        juri = {"code_ceseda": {"L612-2": {"admin": 50, "cass": 0, "constit": 2}}}
+        res = legi_axioms_analyzer.analyze_axioms_in_memory(vigueur_articles=arts, juri_by_code=juri)
+        s = res["summary"]
+        self.assertEqual(s["axe1_litigation_factories"], 1)           # CESEDA L612-2
+        self.assertEqual(s["axe2_polymorphic_concepts"], 1)           # "producteur" (conso vs energie)
+        self.assertEqual(s["axe3_c1_incompetence_negative"], 1)       # L222-1 uniquement (pas L222-9!)
+        self.assertEqual(s["axe3_c2_sanctions_automatiques"], 1)      # CGCT L2122-16 (pas L511-15!)
+        self.assertEqual(s["axe3_c3_derog_reglementaire_loi"], 1)     # D594-5 -> L594-3
+        self.assertGreaterEqual(s["axe3_c4_erosion_axiomes_edges"], 1)  # L111-9 -> L111-1
 
 
 if __name__ == "__main__":
