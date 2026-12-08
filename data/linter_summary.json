@@ -1,0 +1,72 @@
+{
+  "updated_at": "2026-12-08 13:12:17",
+  "codes_scanned": 69,
+  "vigueur_articles_scanned": 159121,
+  "drift_certifie_opus": 27,
+  "orphan_decrees": 548,
+  "dangling_ref_abroge_total": 3286,
+  "anachronism_francs": 5,
+  "total_displayed_records": 3318,
+  "top_codes": [
+    [
+      "Code de la sécurité sociale",
+      500
+    ],
+    [
+      "Code du travail",
+      317
+    ],
+    [
+      "Code rural et de la pêche maritime",
+      307
+    ],
+    [
+      "Code de la santé publique",
+      290
+    ],
+    [
+      "Code de la construction et de l'habitation",
+      179
+    ],
+    [
+      "Code de commerce",
+      178
+    ],
+    [
+      "Code général des collectivités territoriales",
+      168
+    ],
+    [
+      "Code de l'action sociale et des familles",
+      140
+    ],
+    [
+      "Code général des impôts, annexe III",
+      103
+    ],
+    [
+      "Code de l'environnement",
+      96
+    ],
+    [
+      "Code monétaire et financier",
+      86
+    ],
+    [
+      "Code de l'éducation",
+      72
+    ],
+    [
+      "Code de l'énergie",
+      72
+    ],
+    [
+      "Code des transports",
+      68
+    ],
+    [
+      "Code de l'urbanisme",
+      60
+    ]
+  ]
+}

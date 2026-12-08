@@ -43,6 +43,7 @@ class ClaudeProvider(BaseProvider):
         max_tokens: int = 1200,
         effort: str | None = "low",
         use_structured_output: bool = True,
+        json_schema: dict | None = None,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {
             "model": self.spec.model_id,
@@ -69,7 +70,7 @@ class ClaudeProvider(BaseProvider):
         if use_structured_output:
             out_cfg["format"] = {
                 "type": "json_schema",
-                "schema": JSON_SCHEMA_V2,
+                "schema": json_schema if json_schema is not None else JSON_SCHEMA_V2,
             }
         if out_cfg:
             params["output_config"] = out_cfg
@@ -114,6 +115,7 @@ class ClaudeProvider(BaseProvider):
         temperature: float | None = None,
         max_tokens: int = 1200,
         timeout: float = 90.0,
+        json_schema: dict | None = None,
     ) -> LLMResponse:
         use_schema = True
         temp = temperature
@@ -123,6 +125,7 @@ class ClaudeProvider(BaseProvider):
                 temperature=temp,
                 max_tokens=max_tokens,
                 use_structured_output=use_schema,
+                json_schema=json_schema,
             )
             t0 = time.time()
             try:

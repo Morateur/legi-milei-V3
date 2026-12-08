@@ -25,6 +25,7 @@ ETAT_RE = re.compile(r"<ETAT>(.*?)</ETAT>")
 NUM_RE = re.compile(r"<NUM>(.*?)</NUM>", re.DOTALL)
 DATE_DEBUT_RE = re.compile(r"<DATE_DEBUT>(.*?)</DATE_DEBUT>")
 DATE_FIN_RE = re.compile(r"<DATE_FIN>(.*?)</DATE_FIN>")
+BLOC_CONTENU_RE = re.compile(r"<BLOC_TEXTUEL>.*?<CONTENU>(.*?)</CONTENU>", re.DOTALL)
 CONTENU_RE = re.compile(r"<CONTENU>(.*?)</CONTENU>", re.DOTALL)
 TAG_RE = re.compile(r"<[^>]+>")
 
@@ -305,7 +306,8 @@ def parse_article_xml(xml_text: str, art_id: str) -> Article:
     etat = ETAT_RE.search(xml_text)
     dd = DATE_DEBUT_RE.search(xml_text)
     df = DATE_FIN_RE.search(xml_text)
-    cont = CONTENU_RE.search(xml_text)
+    # Priorité stricte à <BLOC_TEXTUEL><CONTENU> (évite de capturer <NOTA><CONTENU> qui précède parfois le texte !)
+    cont = BLOC_CONTENU_RE.search(xml_text) or CONTENU_RE.search(xml_text)
     return Article(
         id=art_id,
         num=(num.group(1).strip() if num else ""),

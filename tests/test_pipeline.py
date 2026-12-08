@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
-from scripts import audit_coherence, audit_jurisprudence
+from scripts import audit_coherence, audit_jurisprudence, legi_linter, legi_logic_auditor
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -411,6 +411,60 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertIn("1966 décisions récentes", up)
         self.assertIn("Conseil constitutionnel/QPC : 2", up)
         self.assertIn("RELECTURE CHIRURGICALE PASSE 2", up)
+
+    def test_legi_static_linter_rules_and_zero_false_positives(self):
+        alive = {
+            "code_commerce": {"L100-1", "R100-2", "L200-1", "L200-2", "L300-1", "L300-2", "L400-1", "L400-2"},
+        }
+        dead = {
+            "code_commerce": {"L100-99": ("ABROGE", "2018-01-01")},
+        }
+        arts = [
+            # 1) Décret zombie R100-2 -> L100-99 abrogé
+            {"code_slug": "code_commerce", "art_id": "A1", "num": "R100-2", "norm_num": "R100-2",
+             "text": "Les modalités prévues à l'article L. 100-99 du présent code sont fixées par arrêté."},
+            # 2) Renvoi historique légitime vers L100-99 (ne doit PAS être levé)
+            {"code_slug": "code_commerce", "art_id": "A2", "num": "L100-1", "norm_num": "L100-1",
+             "text": "Les contrats conclus sous l'ancien article L. 100-99 dans sa rédaction antérieure au 1er janvier 2018 restent valables."},
+            # 3) Cycle pur L200-1 <-> L200-2
+            {"code_slug": "code_commerce", "art_id": "A3", "num": "L200-1", "norm_num": "L200-1",
+             "text": "Le régime est régi par les dispositions de l'article L. 200-2 du présent code."},
+            {"code_slug": "code_commerce", "art_id": "A4", "num": "L200-2", "norm_num": "L200-2",
+             "text": "Les conditions sont applicables conformément à l'article L. 200-1 du présent code."},
+            # 4) Vrais francs français vs jours francs (pas de faux positif) + rapport dépassé
+            {"code_slug": "code_commerce", "art_id": "A5", "num": "L300-1", "norm_num": "L300-1",
+             "text": "L'amende est fixée à 50 000 francs. Le Gouvernement remet au Parlement avant le 31 décembre 2011 un rapport d'évaluation."},
+            {"code_slug": "code_commerce", "art_id": "A6", "num": "L300-2", "norm_num": "L300-2",
+             "text": "Le délai est de 15 jours francs et la somme est de 10 000 francs CFP en Polynésie française."},
+            # 5) Définitions multiples du même terme + numéro inexistant explicite
+            {"code_slug": "code_commerce", "art_id": "A7", "num": "L400-1", "norm_num": "L400-1",
+             "text": "On entend par « opérateur » toute personne physique exerçant un commerce. Voir l'article L. 999-888 du présent code."},
+            {"code_slug": "code_commerce", "art_id": "A8", "num": "L400-2", "norm_num": "L400-2",
+             "text": "On entend par « opérateur » toute société immatriculée au registre national."},
+        ]
+        res = legi_linter.analyze_articles_in_memory(alive_nums=alive, dead_nums=dead, vigueur_articles=arts)
+        s = res["summary"]
+        self.assertEqual(s["dangling_ref_abroge"], 1)   # A1 uniquement (pas A2 historique !)
+        self.assertEqual(s["orphan_decrees"], 1)         # R100-2 -> L100-99
+        self.assertEqual(s["dangling_ref_inexistant"], 1)  # L. 999-888
+        self.assertEqual(s["circular_ref_cycles"], 1)    # L200-1 <-> L200-2
+        self.assertEqual(s["anachronism_francs"], 1)     # A5 uniquement (pas A6 jours francs / CFP !)
+        self.assertEqual(s["stale_report_deadlines"], 1) # avant le 31 décembre 2011
+        self.assertEqual(s["duplicate_definitions"], 1)  # "opérateur" défini 2x différemment
+
+    def test_sympy_formal_unsat_verifier(self):
+        # Contradiction d'intervalles : delai <= 30 ET delai >= 60 -> UNSAT
+        p1 = legi_logic_auditor.verify_formal_unsat(["delai_jours <= 30", "delai_jours >= 60"])
+        self.assertTrue(p1["is_unsat"])
+        # Décret compatible avec plafond légal : delai <= 60 ET delai == 30 -> SAT (pas un bug !)
+        p2 = legi_logic_auditor.verify_formal_unsat(["delai_jours <= 60", "delai_jours == 30"])
+        self.assertFalse(p2["is_unsat"])
+        # Chiffres contradictoires : amende == 30000 ET amende == 300000 -> UNSAT
+        p3 = legi_logic_auditor.verify_formal_unsat(["amende_euros == 30000", "amende_euros == 300000"])
+        self.assertTrue(p3["is_unsat"])
+        # Contradiction déontique booléenne : obligatoire ET ~obligatoire -> UNSAT
+        p4 = legi_logic_auditor.verify_formal_unsat([], ["obligatoire", "~obligatoire"])
+        self.assertTrue(p4["is_unsat"])
 
 
 if __name__ == "__main__":

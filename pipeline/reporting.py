@@ -122,9 +122,11 @@ def build_html_dashboard(
            --green:#15803d; --amber:#b45309; --red:#b91c1c; --blue:#1d4ed8; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }}
-  header {{ background:#0f172a; color:#fff; padding:20px 28px; }}
+  header {{ background:#0f172a; color:#fff; padding:20px 28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }}
   header h1 {{ margin:0 0 6px; font-size:20px; }}
   header p {{ margin:0; color:#cbd5e1; font-size:13px; }}
+  .nav-btn {{ display:inline-block; padding:8px 14px; border-radius:8px; background:#1e293b; color:#e2e8f0; text-decoration:none; font-size:13px; border:1px solid #334155; }}
+  .nav-btn:hover {{ background:#334155; }}
   main {{ max-width:1400px; margin:20px auto; padding:0 20px 40px; }}
   .kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:18px; }}
   .kpi {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; }}
@@ -152,8 +154,11 @@ def build_html_dashboard(
 </head>
 <body>
 <header>
-  <h1>Legi-Milei V3 — Explorateur de simplification du droit français (Claude Opus 5.5)</h1>
-  <p>Généré le {today} · {len(compact_rows):,} sections classifiées · Coût API cumulé : ${stats['total_spent_usd']:.2f} · Passe 2 frontier : {stats['pass2_sections']:,} sections</p>
+  <div>
+    <h1>Legi-Milei V3 — Explorateur de simplification du droit français</h1>
+    <p>Généré le {today} · {len(compact_rows):,} sections classifiées · Coût API cumulé : ${stats['total_spent_usd']:.2f} · Passe 2 frontier : {stats['pass2_sections']:,} sections</p>
+  </div>
+  <a class="nav-btn" href="linter.html">🔎 Compilateur LEGI (bugs objectifs &amp; décrets zombies) →</a>
 </header>
 <main>
   <div class="kpis" id="kpis"></div>
