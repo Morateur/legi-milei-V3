@@ -1,72 +1,148 @@
 {
-  "updated_at": "2026-12-08 13:12:17",
+  "updated_at": "2026-12-08 13:54:13",
   "codes_scanned": 69,
   "vigueur_articles_scanned": 159121,
-  "drift_certifie_opus": 27,
-  "orphan_decrees": 548,
-  "dangling_ref_abroge_total": 3286,
-  "anachronism_francs": 5,
-  "total_displayed_records": 3318,
+  "total_faults": 3207,
+  "by_family": {
+    "logic": 27,
+    "outdated": 136,
+    "numbering": 89,
+    "wording": 102,
+    "reference": 2853
+  },
+  "by_kind": {
+    "DANGLING_ABROGE": 2391,
+    "ORPHAN_DECREE": 462,
+    "DUPLICATE_WORD": 74,
+    "SKIPPED_SUBDIVISION": 71,
+    "INST_DIRECCTE": 40,
+    "UNBALANCED_GUILLEMETS": 28,
+    "DRIFT_CERTIFIE": 26,
+    "INST_RSI": 21,
+    "DUPLICATE_SUBDIVISION": 18,
+    "INST_TGI": 15,
+    "INST_CSA": 12,
+    "INST_TI": 11,
+    "INST_CEE": 9,
+    "INST_DRIRE": 7,
+    "INST_POLE_EMPLOI": 6,
+    "FRANCS": 5,
+    "INST_ONCFS": 4,
+    "INST_ASSEDIC": 3,
+    "INST_DDASS": 2,
+    "QUALIFICATION_CONFLIT": 1,
+    "INST_COB": 1
+  },
+  "top_defunct_institutions": [
+    [
+      "DIRECCTE",
+      40
+    ],
+    [
+      "RSI",
+      21
+    ],
+    [
+      "TGI",
+      15
+    ],
+    [
+      "CSA",
+      12
+    ],
+    [
+      "TI",
+      11
+    ],
+    [
+      "CEE",
+      9
+    ],
+    [
+      "DRIRE",
+      7
+    ],
+    [
+      "POLE_EMPLOI",
+      6
+    ],
+    [
+      "ONCFS",
+      4
+    ],
+    [
+      "ASSEDIC",
+      3
+    ],
+    [
+      "DDASS",
+      2
+    ],
+    [
+      "COB",
+      1
+    ]
+  ],
   "top_codes": [
     [
       "Code de la sécurité sociale",
-      500
+      495
     ],
     [
       "Code du travail",
-      317
+      285
     ],
     [
       "Code rural et de la pêche maritime",
-      307
+      282
     ],
     [
       "Code de la santé publique",
-      290
-    ],
-    [
-      "Code de la construction et de l'habitation",
-      179
-    ],
-    [
-      "Code de commerce",
-      178
+      262
     ],
     [
       "Code général des collectivités territoriales",
-      168
+      175
+    ],
+    [
+      "Code de la construction et de l'habitation",
+      173
+    ],
+    [
+      "Code de commerce",
+      162
     ],
     [
       "Code de l'action sociale et des familles",
-      140
-    ],
-    [
-      "Code général des impôts, annexe III",
-      103
-    ],
-    [
-      "Code de l'environnement",
-      96
+      130
     ],
     [
       "Code monétaire et financier",
-      86
+      112
     ],
     [
-      "Code de l'éducation",
-      72
-    ],
-    [
-      "Code de l'énergie",
-      72
+      "Code de l'environnement",
+      103
     ],
     [
       "Code des transports",
-      68
+      75
     ],
     [
-      "Code de l'urbanisme",
-      60
+      "Code de l'énergie",
+      74
+    ],
+    [
+      "Code de l'éducation",
+      70
+    ],
+    [
+      "Code général des impôts, annexe III",
+      62
+    ],
+    [
+      "Code des assurances",
+      56
     ]
   ]
 }

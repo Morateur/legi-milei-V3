@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Génère l'explorateur HTML interactif autonome `docs/linter.html` (« Compilateur LEGI »)
-et l'export résumé `data/linter_summary.json` à partir des rapports :
-  - `db/legi_linter_report.json` (Étage 1 — 0 €, 69 codes : pointeurs morts, décrets zombies, francs)
-  - `db/legi_drift_audit.json`   (Étage 2 — désynchronisations loi/décret certifiées Opus 5.5)
-  - `db/legi_logic_audit.json`   (Étage 2 — contradiction de qualification avis conforme/consultatif)
+Génère l'explorateur HTML interactif autonome `docs/linter.html` (« Compilateur LEGI — 5 familles façon Lexifina »)
+ainsi que les exports ouverts `data/linter_summary.json` et `data/linter_faults.csv` à partir de :
+  - `db/legi_linter_report.json` (Étage 1 — 0 €, 69 codes : reference, outdated, numbering, wording)
+  - `db/legi_drift_audit.json`   (Étage 2 — famille logic : désynchronisations loi/décret certifiées Opus 5.5)
+  - `db/legi_logic_audit.json`   (Étage 2 — famille logic : avis conforme vs avis consultatif)
 """
 from __future__ import annotations
 from collections import Counter
+import csv
 from datetime import datetime
 import json
 from pathlib import Path
@@ -24,6 +25,15 @@ DRIFT_REPORT = PROJECT_ROOT / "db" / "legi_drift_audit.json"
 LOGIC_REPORT = PROJECT_ROOT / "db" / "legi_logic_audit.json"
 OUT_HTML = PROJECT_ROOT / "docs" / "linter.html"
 OUT_SUMMARY = PROJECT_ROOT / "data" / "linter_summary.json"
+OUT_CSV = PROJECT_ROOT / "data" / "linter_faults.csv"
+
+FAMILY_LABELS = {
+    "logic": "Logique & coordination (Opus 5.5)",
+    "reference": "Renvois cassés & décrets zombies",
+    "outdated": "Droit dépassé (institutions & francs)",
+    "numbering": "Numérotation interne (doublons / sauts)",
+    "wording": "Coquilles mécaniques (mots doublés / « »)",
+}
 
 
 def _code_label(slug: str) -> str:
@@ -37,163 +47,254 @@ def build_linter_dashboard(
     logic_path: Path = LOGIC_REPORT,
     out_html: Path = OUT_HTML,
     out_summary: Path = OUT_SUMMARY,
+    out_csv: Path = OUT_CSV,
 ) -> dict:
     records: list[dict] = []
-    meta_summary: dict = {}
 
-    # 1. Étage 2 — Désynchronisations loi/décret certifiées par Claude Opus 5.5 (en tête par défaut !)
-    drift_count = 0
+    # 1. Famille `logic` (Étage 2 — certifié par contre-expertise Claude Opus 5.5)
     if drift_path.exists():
         dr = json.loads(drift_path.read_text(encoding="utf-8"))
         for b in dr.get("confirmed_bugs", []):
             reason = (b.get("stage3", {}).get("reasoning") or "").strip()
-            # Filtre de sécurité : exclure si le raisonnement sceptique contient une réfutation explicite
             if reason.lower().startswith("le grief") and "infondé" in reason.lower()[:120]:
                 continue
-            drift_count += 1
             records.append({
-                "type": "DRIFT_CERTIFIE",
+                "fam": "logic",
+                "kind": "DRIFT_CERTIFIE",
+                "proof": "certifié Opus 5.5",
                 "sev": b.get("stage3", {}).get("severity", "MOYENNE"),
                 "code": _code_label(b["code_slug"]),
                 "slug": b["code_slug"],
                 "src_num": b["art_b"]["num"],
                 "src_id": b["art_b"]["id"],
-                "src_date": b["art_b"].get("date_debut", ""),
                 "tgt_code": _code_label(b["code_slug"]),
                 "tgt_num": b["art_a"]["num"],
                 "tgt_id": b["art_a"]["id"],
-                "tgt_date": b["art_a"].get("date_debut", ""),
                 "title": f"{b['art_b']['num']} ({b['art_b'].get('date_debut','')[:4]}) → {b['art_a']['num']} ({b['art_a'].get('date_debut','')[:4]}) : {b.get('trigger_cite','')}",
                 "detail": reason,
-                "badge": f"Opus 5.5 · {b.get('stage2', {}).get('drift_type', 'DRIFT')}",
+                "badge": f"logic · {b.get('stage2', {}).get('drift_type', 'DRIFT')}",
             })
 
     if logic_path.exists():
         lg = json.loads(logic_path.read_text(encoding="utf-8"))
         for b in lg.get("confirmed_bugs", []) + lg.get("ambiguous_bugs", []):
             if b.get("pair_id") == "code_construction:L411-5-1__D411-2":
-                drift_count += 1
                 records.append({
-                    "type": "DRIFT_CERTIFIE",
+                    "fam": "logic",
+                    "kind": "QUALIFICATION_CONFLIT",
+                    "proof": "certifié Opus 5.5",
                     "sev": "MOYENNE",
                     "code": _code_label(b["code_slug"]),
                     "slug": b["code_slug"],
                     "src_num": b["art_b"]["num"],
                     "src_id": b["art_b"]["id"],
-                    "src_date": "2019",
                     "tgt_code": _code_label(b["code_slug"]),
                     "tgt_num": b["art_a"]["num"],
                     "tgt_id": b["art_a"]["id"],
-                    "tgt_date": "2022",
                     "title": f"{b['art_b']['num']} (avis consultatif) vs {b['art_a']['num']} (avis conforme — loi 3DS)",
                     "detail": (b.get("stage3", {}).get("reasoning") or "").strip(),
-                    "badge": "Opus 5.5 · QUALIFICATION_CONFLIT",
+                    "badge": "logic · QUALIFICATION_CONFLIT",
                 })
 
-    # 2. Étage 1 — Compilateur statique LEGI (69 codes, 0 €)
-    francs_count = 0
-    orphan_count = 0
-    dangling_count = 0
     codes_scanned = 0
     vigueur_scanned = 0
+    top_defunct: list[list] = []
 
     if linter_path.exists():
         lr = json.loads(linter_path.read_text(encoding="utf-8"))
         s = lr.get("summary", {})
         codes_scanned = int(s.get("codes_scanned", 0))
         vigueur_scanned = int(s.get("vigueur_articles_scanned", 0))
+        top_defunct = lr.get("top_defunct_institutions", [])[:12]
 
-        # 2a. Anachronismes monétaires (francs)
+        # 2. Famille `outdated` : Francs + Institutions disparues
         for x in lr.get("anachronism_francs", []):
-            francs_count += 1
             records.append({
-                "type": "FRANCS",
+                "fam": "outdated",
+                "kind": "FRANCS",
+                "proof": "prouvé statique",
                 "sev": "MOYENNE",
                 "code": _code_label(x["code_slug"]),
                 "slug": x["code_slug"],
                 "src_num": x["art_num"],
                 "src_id": x["art_id"],
-                "src_date": "",
                 "tgt_code": "",
                 "tgt_num": x["match"],
                 "tgt_id": "",
-                "tgt_date": "",
                 "title": f"Art. {x['art_num']} — Montant encore exprimé en francs : « {x['match']} »",
                 "detail": x["snippet"],
-                "badge": "Statique 0 € · ANACHRONISME",
+                "badge": "outdated · FRANCS",
             })
 
-        # 2b. Décrets zombies (R./D./A. -> L. abrogé)
+        for x in lr.get("defunct_institutions", []):
+            records.append({
+                "fam": "outdated",
+                "kind": f"INST_{x['institution_key']}",
+                "proof": "prouvé statique",
+                "sev": "MOYENNE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": x["institution_key"],
+                "tgt_id": "",
+                "title": f"Art. {x['art_num']} — Cite une institution supprimée : {x['institution_label']}",
+                "detail": x["snippet"],
+                "badge": f"outdated · {x['institution_key']}",
+            })
+
+        # 3. Famille `numbering` : Doublons & sauts de subdivisions (hors annexes multi-chapitres)
+        for x in lr.get("numbering_faults", []):
+            if "annexe" in (x.get("art_num") or "").lower():
+                continue
+            records.append({
+                "fam": "numbering",
+                "kind": x["kind"],
+                "proof": "mécanique",
+                "sev": "MOYENNE" if x["kind"] == "DUPLICATE_SUBDIVISION" else "FAIBLE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": "",
+                "tgt_id": "",
+                "title": f"Art. {x['art_num']} — {x['detail']}",
+                "detail": x["snippet"],
+                "badge": f"numbering · {x['kind']}",
+            })
+
+        # 4. Famille `wording` : Mots doublés & guillemets déséquilibrés
+        for x in lr.get("wording_dup_words", []):
+            records.append({
+                "fam": "wording",
+                "kind": "DUPLICATE_WORD",
+                "proof": "mécanique",
+                "sev": "FAIBLE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": x["match"],
+                "tgt_id": "",
+                "title": f"Art. {x['art_num']} — Mot doublé involontaire : « {x['match']} »",
+                "detail": x["snippet"],
+                "badge": "wording · MOT_DOUBLE",
+            })
+
+        for x in lr.get("wording_unbalanced_guillemets", []):
+            records.append({
+                "fam": "wording",
+                "kind": "UNBALANCED_GUILLEMETS",
+                "proof": "mécanique",
+                "sev": "FAIBLE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": "",
+                "tgt_id": "",
+                "title": f"Art. {x['art_num']} — {x['detail']}",
+                "detail": x["snippet"],
+                "badge": "wording · GUILLEMETS",
+            })
+
+        # 5. Famille `reference` : Décrets zombies + autres pointeurs morts vers ABROGÉ/TRANSFÉRÉ
         orphan_keys: set[tuple[str, str, str]] = set()
         for x in lr.get("orphan_decrees", []):
-            orphan_count += 1
             orphan_keys.add((x["src_art_id"], x["tgt_code"], x["tgt_norm"]))
             records.append({
-                "type": "ORPHAN_DECREE",
+                "fam": "reference",
+                "kind": "ORPHAN_DECREE",
+                "proof": "prouvé statique",
                 "sev": "HAUTE",
                 "code": _code_label(x["src_code"]),
                 "slug": x["src_code"],
                 "src_num": x["src_art_num"],
                 "src_id": x["src_art_id"],
-                "src_date": "",
                 "tgt_code": _code_label(x["tgt_code"]),
                 "tgt_num": x["tgt_art_num"],
                 "tgt_id": "",
-                "tgt_date": x.get("tgt_date_fin", ""),
                 "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')})",
                 "detail": x["snippet"],
-                "badge": f"Décret zombie · {x['tgt_etat']}",
+                "badge": f"reference · DÉCRET ZOMBIE ({x['tgt_etat']})",
             })
 
-        # 2c. Pointeurs morts vers articles abrogés/transférés (hors ceux déjà listés en décret zombie)
         for x in lr.get("dangling_ref_abroge", []):
-            dangling_count += 1
             if (x["src_art_id"], x["tgt_code"], x["tgt_norm"]) in orphan_keys:
                 continue
             records.append({
-                "type": "DANGLING_ABROGE",
+                "fam": "reference",
+                "kind": "DANGLING_ABROGE",
+                "proof": "prouvé statique",
                 "sev": "MOYENNE" if x.get("explicit") else "FAIBLE",
                 "code": _code_label(x["src_code"]),
                 "slug": x["src_code"],
                 "src_num": x["src_art_num"],
                 "src_id": x["src_art_id"],
-                "src_date": "",
                 "tgt_code": _code_label(x["tgt_code"]),
                 "tgt_num": x["tgt_art_num"],
                 "tgt_id": "",
-                "tgt_date": x.get("tgt_date_fin", ""),
                 "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} du {_code_label(x['tgt_code'])} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')})",
                 "detail": x["snippet"],
-                "badge": f"Pointeur mort · {x['tgt_etat']}",
+                "badge": f"reference · POINTEUR MORT ({x['tgt_etat']})",
             })
 
+    by_fam = Counter(r["fam"] for r in records)
     by_code = Counter(r["code"] for r in records)
+    by_kind = Counter(r["kind"] for r in records)
+
     meta_summary = {
         "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "codes_scanned": codes_scanned,
         "vigueur_articles_scanned": vigueur_scanned,
-        "drift_certifie_opus": drift_count,
-        "orphan_decrees": orphan_count,
-        "dangling_ref_abroge_total": dangling_count,
-        "anachronism_francs": francs_count,
-        "total_displayed_records": len(records),
+        "total_faults": len(records),
+        "by_family": dict(by_fam),
+        "by_kind": dict(by_kind.most_common(30)),
+        "top_defunct_institutions": top_defunct,
         "top_codes": by_code.most_common(15),
     }
 
     out_summary.parent.mkdir(parents=True, exist_ok=True)
     out_summary.write_text(json.dumps(meta_summary, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    # Export CSV ouvert complet (`data/linter_faults.csv`)
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    csv_fields = ["fam", "kind", "proof", "sev", "slug", "code", "src_num", "src_id", "tgt_code", "tgt_num", "tgt_id", "title", "detail"]
+    with out_csv.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=csv_fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(records)
+
     data_json = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     today = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    # Barres SVG légères pour le Top 8 codes
+    top8 = by_code.most_common(8)
+    max_c = top8[0][1] if top8 else 1
+    bars_html = "\n".join(
+        f'<div class="bar-row"><span class="bar-lbl">{c[:36]}</span>'
+        f'<div class="bar-track"><div class="bar-fill" style="width:{v*100/max_c:.1f}%"></div></div>'
+        f'<span class="bar-val">{v:,}</span></div>'
+        for c, v in top8
+    )
+
+    inst_pills = " ".join(
+        f'<span class="pill">{k} <b>{v}</b></span>'
+        for k, v in top_defunct[:10]
+    )
 
     html_doc = f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Compilateur LEGI — Bugs objectifs et désynchronisations du droit français</title>
+<title>Compilateur LEGI — 5 familles de bugs objectifs du droit français</title>
 <style>
   :root {{ --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --border:#e2e8f0;
-           --purple:#6d28d9; --red:#b91c1c; --amber:#b45309; --teal:#0f766e; --blue:#1d4ed8; }}
+           --purple:#6d28d9; --red:#b91c1c; --amber:#b45309; --teal:#0f766e; --blue:#1d4ed8; --slate:#334155; }}
   * {{ box-sizing:border-box; }}
   body {{ margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }}
   header {{ background:#0f172a; color:#fff; padding:20px 28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }}
@@ -203,18 +304,28 @@ def build_linter_dashboard(
   .nav-btn:hover {{ background:#334155; }}
   main {{ max-width:1400px; margin:20px auto; padding:0 20px 40px; }}
   .intro {{ background:#eef2ff; border-left:4px solid var(--blue); padding:12px 16px; border-radius:8px; font-size:13.5px; line-height:1.45; margin-bottom:16px; }}
-  .kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px; }}
+  .grid2 {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:16px; }}
+  .panel {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }}
+  .panel h3 {{ margin:0 0 10px; font-size:13.5px; color:var(--slate); text-transform:uppercase; letter-spacing:0.03em; }}
+  .bar-row {{ display:grid; grid-template-columns:210px 1fr 48px; align-items:center; gap:8px; margin-bottom:5px; font-size:12px; }}
+  .bar-lbl {{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); }}
+  .bar-track {{ height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; }}
+  .bar-fill {{ height:100%; background:linear-gradient(90deg,#1d4ed8,#6d28d9); border-radius:999px; }}
+  .bar-val {{ text-align:right; font-weight:700; color:var(--slate); }}
+  .pill {{ display:inline-block; padding:3px 9px; margin:3px 4px 3px 0; border-radius:999px; background:#f1f5f9; border:1px solid #cbd5e1; font-size:12px; }}
+  .kpis {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; margin-bottom:16px; }}
   .kpi {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; }}
   .kpi .lbl {{ font-size:12px; color:var(--muted); }}
   .kpi .val {{ font-size:22px; font-weight:700; margin-top:4px; }}
   .filters {{ display:flex; flex-wrap:wrap; gap:10px; background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:16px; }}
   .filters input, .filters select {{ padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; }}
-  .filters input {{ flex:1 1 260px; }}
+  .filters input {{ flex:1 1 250px; }}
   .badge {{ display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; }}
-  .b-DRIFT_CERTIFIE {{ background:#ede9fe; color:var(--purple); }}
-  .b-ORPHAN_DECREE {{ background:#fee2e2; color:var(--red); }}
-  .b-DANGLING_ABROGE {{ background:#fef3c7; color:var(--amber); }}
-  .b-FRANCS {{ background:#ccfbf1; color:var(--teal); }}
+  .b-logic {{ background:#ede9fe; color:var(--purple); }}
+  .b-reference {{ background:#fee2e2; color:var(--red); }}
+  .b-outdated {{ background:#ccfbf1; color:var(--teal); }}
+  .b-numbering {{ background:#dbeafe; color:var(--blue); }}
+  .b-wording {{ background:#fef3c7; color:var(--amber); }}
   .tag {{ display:inline-block; padding:2px 7px; margin:1px 3px 1px 0; border-radius:4px; background:#e2e8f0; font-size:11px; color:#334155; }}
   .card {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:10px; }}
   .card-head {{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }}
@@ -232,27 +343,49 @@ def build_linter_dashboard(
 <body>
 <header>
   <div>
-    <h1>Compilateur LEGI — Bugs objectifs &amp; désynchronisations du droit français</h1>
-    <p>Généré le {today} · {codes_scanned} codes officiels scannés ({vigueur_scanned:,} articles en vigueur) · 100 % vérifiable sur Légifrance</p>
+    <h1>Compilateur LEGI — 5 familles de bugs objectifs du droit français</h1>
+    <p>Généré le {today} · {codes_scanned} codes officiels ({vigueur_scanned:,} articles en vigueur) · Taxonomie 5 familles inspirée de Lexifina · 100 % vérifiable sur Légifrance</p>
   </div>
   <a class="nav-btn" href="index.html">← Retour à l'explorateur Legi-Milei V3</a>
 </header>
 <main>
   <div class="intro">
-    <b>Approche apolitique (inspirée de Lexifina) :</b> ce compilateur statique et formel traite les codes français officiels (snapshot LEGI DILA) comme du code source pour détecter des anomalies objectives :
-    <b>désynchronisations loi/décret certifiées par contre-expertise Claude Opus 5.5</b> (subdivisions supprimées/décalées, qualifications contradictoires), <b>décrets zombies</b> appliquant une loi abrogée, <b>pointeurs morts</b> vers des articles abrogés/transférés, et <b>montants encore exprimés en francs</b>.
+    <b>Approche apolitique (inspirée de <code>lexifina/lean-us-law</code>) :</b> analyseur statique &amp; formel des 69 codes officiels français (snapshot LEGI DILA + Conseil constitutionnel) classant chaque anomalie en <b>5 familles</b> :
+    <b><code>logic</code></b> (désynchronisations loi/décret certifiées par contre-expertise Claude Opus 5.5),
+    <b><code>reference</code></b> (décrets zombies &amp; pointeurs morts vers articles abrogés/transférés),
+    <b><code>outdated</code></b> (institutions officiellement supprimées &amp; montants en francs),
+    <b><code>numbering</code></b> (subdivisions dupliquées ou sautées) et
+    <b><code>wording</code></b> (mots doublés &amp; guillemets non fermés).
   </div>
   <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Top 8 des codes les plus touchés</h3>
+      {bars_html}
+    </div>
+    <div class="panel">
+      <h3>Institutions officiellement supprimées encore citées</h3>
+      <div style="line-height:1.8">{inst_pills}</div>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0">Hors contextes historiques (« ancien », « remplacé par », « antérieurement au »…) · Export brut : <code>data/linter_faults.csv</code></p>
+    </div>
+  </div>
   <div class="filters">
-    <input id="q" type="search" placeholder="Rechercher un article (ex. L. 4161-1, R. 232-13), un code, un mot-clé..." />
-    <select id="fType">
-      <option value="">Tous types d'anomalies</option>
-      <option value="DRIFT_CERTIFIE">Désynchronisations loi/décret certifiées Opus 5.5 ({drift_count})</option>
-      <option value="ORPHAN_DECREE">Décrets/arrêtés zombies — R/D/A → L abrogé ({orphan_count})</option>
-      <option value="DANGLING_ABROGE">Pointeurs morts vers articles abrogés/transférés</option>
-      <option value="FRANCS">Anachronismes monétaires — francs ({francs_count})</option>
+    <input id="q" type="search" placeholder="Rechercher un article (ex. L. 4161-1, L. 622-19, DIRECCTE, RSI, de de)..." />
+    <select id="fFam">
+      <option value="">Toutes les 5 familles</option>
+      <option value="logic">logic — Désynchronisations loi/décret certifiées Opus 5.5 ({by_fam.get('logic',0)})</option>
+      <option value="reference">reference — Décrets zombies &amp; pointeurs morts ({by_fam.get('reference',0):,})</option>
+      <option value="outdated">outdated — Institutions supprimées &amp; francs ({by_fam.get('outdated',0)})</option>
+      <option value="numbering">numbering — Doublons / sauts de subdivisions ({by_fam.get('numbering',0)})</option>
+      <option value="wording">wording — Mots doublés &amp; guillemets ({by_fam.get('wording',0)})</option>
     </select>
     <select id="fCode"><option value="">Tous les codes ({len(by_code)})</option></select>
+    <select id="fProof">
+      <option value="">Tous niveaux de preuve</option>
+      <option value="certifié Opus 5.5">Certifié Opus 5.5 (contre-expertise)</option>
+      <option value="prouvé statique">Prouvé statique (0 €)</option>
+      <option value="mécanique">Mécanique (0 €)</option>
+    </select>
     <select id="fSev">
       <option value="">Toutes sévérités</option>
       <option value="HAUTE">Haute</option>
@@ -280,20 +413,21 @@ const fCode = document.getElementById('fCode');
 }});
 
 function esc(s) {{ return String(s||'').replace(/[&<>"]/g, m => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}}[m])); }}
-
 function legiUrl(id) {{ return id ? 'https://www.legifrance.gouv.fr/codes/article_lc/' + encodeURIComponent(id) : ''; }}
 
 function renderKpis(rows) {{
-  const cDrift = rows.filter(r => r.type === 'DRIFT_CERTIFIE').length;
-  const cOrph = rows.filter(r => r.type === 'ORPHAN_DECREE').length;
-  const cDang = rows.filter(r => r.type === 'DANGLING_ABROGE').length;
-  const cFr = rows.filter(r => r.type === 'FRANCS').length;
+  const cL = rows.filter(r => r.fam === 'logic').length;
+  const cR = rows.filter(r => r.fam === 'reference').length;
+  const cO = rows.filter(r => r.fam === 'outdated').length;
+  const cN = rows.filter(r => r.fam === 'numbering').length;
+  const cW = rows.filter(r => r.fam === 'wording').length;
   document.getElementById('kpis').innerHTML = `
     <div class="kpi"><div class="lbl">Anomalies affichées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">Désynchro loi/décret (Opus 5.5)</div><div class="val" style="color:var(--purple)">${{cDrift}}</div></div>
-    <div class="kpi"><div class="lbl">Décrets zombies (R/D/A → L abrogé)</div><div class="val" style="color:var(--red)">${{cOrph.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">Autres pointeurs morts (ABROGÉ)</div><div class="val" style="color:var(--amber)">${{cDang.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">Montants encore en francs</div><div class="val" style="color:var(--teal)">${{cFr}}</div></div>
+    <div class="kpi"><div class="lbl">logic (Opus 5.5)</div><div class="val" style="color:var(--purple)">${{cL}}</div></div>
+    <div class="kpi"><div class="lbl">reference (renvois)</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">outdated (institutions/Fr)</div><div class="val" style="color:var(--teal)">${{cO}}</div></div>
+    <div class="kpi"><div class="lbl">numbering (I → III)</div><div class="val" style="color:var(--blue)">${{cN}}</div></div>
+    <div class="kpi"><div class="lbl">wording (coquilles)</div><div class="val" style="color:var(--amber)">${{cW}}</div></div>
   `;
 }}
 
@@ -311,11 +445,12 @@ function render() {{
       <div class="card-head">
         <div class="card-title">${{esc(r.title)}}</div>
         <div>
-          <span class="badge b-${{esc(r.type)}}">${{esc(r.badge)}}</span>
+          <span class="badge b-${{esc(r.fam)}}">${{esc(r.badge)}}</span>
+          <span class="tag">${{esc(r.proof)}}</span>
           <span class="tag">Sévérité : ${{esc(r.sev)}}</span>
         </div>
       </div>
-      <div class="meta"><b>${{esc(r.code)}}</b> · Article source : <code>${{esc(r.src_num)}}</code> (${{esc(r.src_id)}})${{r.tgt_code ? ' · Cible : ' + esc(r.tgt_code) + ' <code>' + esc(r.tgt_num) + '</code>' : ''}}</div>
+      <div class="meta"><b>${{esc(r.code)}}</b> · Article : <code>${{esc(r.src_num)}}</code> (${{esc(r.src_id)}})${{r.tgt_code ? ' · Cible : ' + esc(r.tgt_code) + ' <code>' + esc(r.tgt_num) + '</code>' : ''}}</div>
       <div class="detail">${{esc(r.detail)}}</div>
       <div class="links">
         ${{r.src_id ? `<a href="${{legiUrl(r.src_id)}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.src_num)}} sur Légifrance</a>` : ''}}
@@ -327,21 +462,23 @@ function render() {{
 
 function applyFilters() {{
   const q = document.getElementById('q').value.trim().toLowerCase();
-  const t = document.getElementById('fType').value;
+  const fam = document.getElementById('fFam').value;
   const c = fCode.value;
+  const pr = document.getElementById('fProof').value;
   const sv = document.getElementById('fSev').value;
   filtered = DATA.filter(r =>
-    (!t || r.type === t) &&
+    (!fam || r.fam === fam) &&
     (!c || r.code === c) &&
+    (!pr || r.proof === pr) &&
     (!sv || r.sev === sv) &&
-    (!q || (r.title + ' ' + r.detail + ' ' + r.code + ' ' + r.src_num + ' ' + r.tgt_num + ' ' + r.tgt_code).toLowerCase().includes(q))
+    (!q || (r.title + ' ' + r.detail + ' ' + r.code + ' ' + r.src_num + ' ' + r.tgt_num + ' ' + r.tgt_code + ' ' + r.badge).toLowerCase().includes(q))
   );
   page = 1;
   renderKpis(filtered);
   render();
 }}
 
-['q','fType','fCode','fSev'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+['q','fFam','fCode','fProof','fSev'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
 document.getElementById('prev').onclick = () => {{ if (page > 1) {{ page--; render(); }} }};
 document.getElementById('next').onclick = () => {{ page++; render(); }};
 applyFilters();
@@ -357,8 +494,6 @@ applyFilters();
 if __name__ == "__main__":
     res = build_linter_dashboard()
     print(
-        f"Dashboard Compilateur LEGI généré : {OUT_HTML} ({OUT_HTML.stat().st_size/1024:.0f} Ko) | "
-        f"{res['total_displayed_records']:,} anomalies ({res['drift_certifie_opus']} Opus 5.5, "
-        f"{res['orphan_decrees']} décrets zombies, {res['dangling_ref_abroge_total']} pointeurs morts, "
-        f"{res['anachronism_francs']} francs)"
+        f"Compilateur LEGI (5 familles) généré : {OUT_HTML} ({OUT_HTML.stat().st_size/1024:.0f} Ko) + {OUT_CSV.name} | "
+        f"Total={res['total_faults']:,} | par famille={res['by_family']}"
     )

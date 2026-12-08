@@ -1,22 +1,32 @@
 #!/usr/bin/env python3
 """
-Compilateur / Linter statique du droit français (Étage 1 — 0 €, 100 % déterministe).
+Compilateur / Linter statique du droit français — 5 familles façon Lexifina (0 €, 100 % déterministe).
 
-Inspiré de l'approche Lexifina (*"Formally detecting logical errors in US law"*),
-analyse en une seule passe streaming l'archive officielle LEGI DILA (`Freemium_legi_global_*.tar.gz`)
-pour détecter des anomalies objectives, apolitiques et vérifiables sur Légifrance :
+Analyse en une seule passe streaming l'archive officielle LEGI DILA (`Freemium_legi_global_*.tar.gz`)
+et les décisions du Conseil constitutionnel (`Freemium_constit_global_*.tar.gz`) pour détecter
+des anomalies objectives, apolitiques et vérifiables sur Légifrance :
 
-  1. DANGLING_REF_ABROGE     : article VIGUEUR citant explicitement un article dont TOUTES les
-                               versions sont ABROGÉES / PÉRIMÉES / TRANSFÉRÉES (hors renvois historiques).
-  2. DANGLING_REF_INEXISTANT : article VIGUEUR citant explicitement un numéro d'article inexistant
-                               dans le code cible (coquille / faute de frappe législative).
-  3. ORPHAN_DECREE           : article réglementaire R./D./A. VIGUEUR renvoyant à un article L. ABROGÉ.
-  4. CIRCULAR_REF            : boucle pure de renvois (A -> B -> A) entre articles courts VIGUEUR.
-  5. ANACHRONISM_FRANCS      : montants encore exprimés en francs français (hors CFP/CFA/suisses/jours francs).
-  6. STALE_REPORT_DEADLINE   : obligations ponctuelles (ex. rapports au Parlement) échues avant 2016
-                               toujours en vigueur dans un code.
-  7. DUPLICATE_DEFINITION    : même terme défini plusieurs fois au sein d'un même code
-                               (matière première pour la détection formelle de contradictions Étage 2).
+  Famille `reference` (Renvois) :
+    - DANGLING_REF_ABROGE     : article VIGUEUR citant un article ABROGÉ / PÉRIMÉ / TRANSFÉRÉ (hors historique).
+    - ORPHAN_DECREE           : article R./D./A. VIGUEUR appliquant un article L. ABROGÉ.
+    - SELF_REFERENCE          : article VIGUEUR se citant lui-même par son propre numéro.
+
+  Famille `outdated` (Droit dépassé) :
+    - DEFUNCT_INSTITUTION     : institutions/tribunaux officiellement supprimés (TGI, TI, ANPE, ASSEDIC,
+                                DDASS, DRIRE, DIRECCTE, COB, CSA, HADOPI, RSI, CEE, ONCFS, Pôle emploi)
+                                cités comme actifs dans un article VIGUEUR (hors contextes historiques).
+    - ANACHRONISM_FRANCS      : montants encore exprimés en francs français (hors CFP/CFA/suisses/jours francs).
+    - HELD_UNCONSTITUTIONAL   : article censuré (déclaré contraire à la Constitution) par le Conseil
+                                constitutionnel (QPC/DC) encore VIGUEUR avec une date antérieure à la censure.
+
+  Famille `numbering` (Numérotation) :
+    - DUPLICATE_SUBDIVISION   : deux subdivisions identiques de premier niveau (ex. deux `II.-`) dans le même article.
+    - SKIPPED_SUBDIVISION     : saut de numérotation interne (ex. `I.` puis `III.` sans `II.` ni mention d'abrogation).
+
+  Famille `wording` (Coquilles mécaniques) :
+    - DUPLICATE_WORD          : mot-outil doublé par inadvertance (`le le`, `de de`, `la la`, `et et`, `à à`...).
+    - UNBALANCED_GUILLEMETS   : guillemets français `«` / `»` non équilibrés dans un article VIGUEUR.
+    - THRESHOLD_GAP_BUG       : trou de seuil strict (`inférieur à X` et `supérieur à X` sans `égal`/`au moins`/`au plus`).
 """
 from __future__ import annotations
 import argparse
@@ -54,17 +64,17 @@ _HISTORICAL_CTX_RE = re.compile(
     r"redaction\s+issue|redaction\s+en\s+vigueur|anciens?\s+articles?|abroge[es]?\s+par|abroge[es]?\s+au|"
     r"anterieurement\s+au|anterieur\s+au|en\s+vigueur\s+(?:au|avant|le)|jusqu'au|avant\s+le\s+\d|"
     r"devenus?\s+(?:l'|les\s+)?articles?|precedemment|codifie[es]?\s+a|a\s+compter\s+du\s+\d|"
-    r"entree?\s+en\s+vigueur|anciennement|supprime[es]?\s+par)",
+    r"entree?\s+en\s+vigueur|anciennement|supprime[es]?\s+par|succede\s+a|remplace[es]?\s+par|"
+    r"substitue[es]?\s+a|ex-|auparavant|dissous|dissoute|transfere[es]?\s+a)",
     re.IGNORECASE,
 )
 
-# Citations explicites "article(s) <arts> du présent code" (exclut "du même code", qui renvoie souvent au dernier code étranger cité !)
+# Citations explicites "article(s) <arts> du présent code"
 _SAFE_SEG = r"(?:[^.;:\n()]|(?<=\b[lrdan])\.|(?<=\blo)\.|(?<=\bal)\.|(?<=\bart)\.|(?<=\bpar)\.)"
 _SAME_CODE_RE = re.compile(
     rf"\barticles?\s+(?P<arts>{_SAFE_SEG}{{1,110}}?)\s+du\s+present\s+code(?![a-z0-9])",
     re.IGNORECASE,
 )
-# Pour INEXISTANT, exiger que le segment entre "article(s)" et "du <code>" ne contienne pas de proposition verbale
 _NON_LIST_WORD_RE = re.compile(
     r"\b(?:est|sont|peut|peuvent|doit|doivent|fait|font|fixe|fixee|determine|prevu|prevue|mentionne|"
     r"applique|appliquent|ce|cette|ces|lorsque|quand|qui|que|dont|pour|par|sur|sous|dans|avec|sans)\b",
@@ -72,7 +82,6 @@ _NON_LIST_WORD_RE = re.compile(
 )
 
 # Citations implicites d'articles préfixés dans le corps du texte (ex: "l'article L. 123-4")
-# Utilisées uniquement pour détecter un article PROUVÉ ABROGÉ dans le même code (jamais INEXISTANT)
 _IMPLICIT_PREFIXED_RE = re.compile(
     r"\b(?:l'article|aux\s+articles?|de\s+l'article|des\s+articles?|a\s+l'article)\s+"
     r"(?P<num>(?:LO|L|R|D|A)\.?\s*\*?\s*\d{1,4}(?:-\d+)+)",
@@ -84,7 +93,7 @@ _OTHER_TEXT_AFTER_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Anachronisme : montants encore en francs français (exclut CFP, CFA, suisses, jours francs, outre-mer Pacifique)
+# --- Famille `outdated` : Francs & Institutions disparues ---
 _FRANCS_RE = re.compile(
     r"\b(?P<amt>\d[\d\s.,]{0,14}\s*(?:millions?\s+de\s+|milliards?\s+de\s+|mille\s+)?(?:nouveaux\s+|anciens\s+)?francs?)\b"
     r"(?!\s*(?:cfa|cfp|suisses?|belges?|luxembourgeois|comoriens?|djiboutiens?|guineens?|rwandais|burundais|congolais|or\b|-))",
@@ -98,34 +107,68 @@ _FRANCS_EXCLUDE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Échéances ponctuelles dépassées depuis > 10 ans (rapports au Parlement / décrets attendus avant 2016)
-_STALE_REPORT_RE = re.compile(
-    r"(?:gouvernement|ministre|autorite|commission|comite|observatoire|agence)[^.]{0,100}"
-    r"(?:remet|presente|transmet|depose|adresse|publie|etablit)[^.]{0,120}"
-    r"(?:au\s+plus\s+tard\s+le|avant\s+le)\s+(?:\d{1,2}(?:er)?\s+)?"
-    r"(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+"
-    r"(?P<year>19[6-9]\d|200\d|201[0-5])\b",
+# Institutions françaises officiellement supprimées ou remplacées (clé, label, regex sur texte sans accent)
+DEFUNCT_INSTITUTIONS: list[tuple[str, str, re.Pattern]] = [
+    ("TGI", "Tribunal de grande instance (remplacé par le Tribunal judiciaire en 2020)",
+     re.compile(r"\b(?:tribunal|tribunaux)\s+de\s+grande\s+instance\b", re.IGNORECASE)),
+    ("TI", "Tribunal d'instance (remplacé par le Tribunal judiciaire en 2020)",
+     re.compile(r"\b(?:tribunal|tribunaux)\s+d'instance\b(?!\s+de\s+noumea|\s+de\s+papeete|\s+de\s+mata)", re.IGNORECASE)),
+    ("ANPE", "ANPE — Agence nationale pour l'emploi (supprimée en 2008)",
+     re.compile(r"\b(?:agence\s+nationale\s+pour\s+l'emploi|anpe)\b", re.IGNORECASE)),
+    ("ASSEDIC", "ASSEDIC (supprimées en 2008)",
+     re.compile(r"\bassedic\b", re.IGNORECASE)),
+    ("DDASS", "DDASS (supprimée en 2010)",
+     re.compile(r"\b(?:ddass|direction\s+departementale\s+des\s+affaires\s+sanitaires\s+et\s+sociales)\b", re.IGNORECASE)),
+    ("DRIRE", "DRIRE (supprimée en 2010)",
+     re.compile(r"\b(?:drire|direction\s+regionale\s+de\s+l'industrie,\s+de\s+la\s+recherche\s+et\s+de\s+l'environnement)\b", re.IGNORECASE)),
+    ("DIRECCTE", "DIRECCTE (remplacée par la DREETS en 2021)",
+     re.compile(r"\b(?:direccte|direction\s+regionale\s+des\s+entreprises,\s+de\s+la\s+concurrence,\s+de\s+la\s+consommation,\s+du\s+travail\s+et\s+de\s+l'emploi)\b", re.IGNORECASE)),
+    ("COB", "Commission des opérations de bourse (devenue AMF en 2003)",
+     re.compile(r"\bcommission\s+des\s+operations\s+de\s+bourse\b", re.IGNORECASE)),
+    ("CSA", "Conseil supérieur de l'audiovisuel (fusionné dans l'ARCOM en 2022)",
+     re.compile(r"\bconseil\s+superieur\s+de\s+l'audiovisuel\b", re.IGNORECASE)),
+    ("HADOPI", "HADOPI (fusionnée dans l'ARCOM en 2022)",
+     re.compile(r"\b(?:hadopi|haute\s+autorite\s+pour\s+la\s+diffusion\s+des\s+oeuvres\s+et\s+la\s+protection\s+des\s+droits\s+sur\s+internet)\b", re.IGNORECASE)),
+    ("RSI", "Régime social des indépendants (supprimé en 2018)",
+     re.compile(r"\bregime\s+social\s+des\s+independants\b", re.IGNORECASE)),
+    ("CEE", "Communauté économique européenne (disparue depuis 1993/2009)",
+     re.compile(r"\bcommunaute\s+economique\s+europeenne\b", re.IGNORECASE)),
+    ("ONCFS", "Office national de la chasse et de la faune sauvage (fusionné dans l'OFB en 2020)",
+     re.compile(r"\b(?:oncfs|office\s+national\s+de\s+la\s+chasse\s+et\s+de\s+la\s+faune\s+sauvage)\b", re.IGNORECASE)),
+    ("POLE_EMPLOI", "Pôle emploi (remplacé par France Travail en 2024)",
+     re.compile(r"\bpole\s+emploi\b", re.IGNORECASE)),
+]
+
+# --- Famille `numbering` : Doublons et sauts de subdivisions romaines de 1er niveau ---
+_ROMAN_ORDER = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+_ROMAN_IDX = {r: i for i, r in enumerate(_ROMAN_ORDER)}
+_ROMAN_HEAD_RE = re.compile(r"^\s*(X|IX|VIII|VII|VI|IV|V|III|II|I)\s*\.\s*[-–—]")
+_ABROGE_MENTION_RE = re.compile(r"\b(?:abrog[eé]|supprim[eé]|p[eé]rim[eé]|disjoint)\b", re.IGNORECASE)
+
+# --- Famille `wording` : Mots doublés, guillemets déséquilibrés, trous de seuils ---
+_DUP_WORD_RE = re.compile(
+    r"\b(le|la|les|de|des|du|un|une|au|aux|en|et|ou|par|pour|sur|avec|sans|dans|qui|que|est|sont|peut|peuvent)\s+\1\b",
+    re.IGNORECASE,
+)
+_STRICT_LT_RE = re.compile(
+    r"\b(?:strictement\s+)?inf[eé]rieur[es]?\s+[aà]\s+(\d[\d\s]{0,10})\s*(euros?|%|salari[eé]s?|habitants?|jours?|mois|ans?|m²|m2)\b",
+    re.IGNORECASE,
+)
+_STRICT_GT_RE = re.compile(
+    r"\b(?:strictement\s+)?sup[eé]rieur[es]?\s+[aà]\s+(\d[\d\s]{0,10})\s*(euros?|%|salari[eé]s?|habitants?|jours?|mois|ans?|m²|m2)\b",
+    re.IGNORECASE,
+)
+_INCLUSIVE_GUARD_RE = re.compile(
+    r"\b(?:[eé]gal[es]?\s+[aà]|au\s+moins|au\s+plus|compris[es]?\s+entre|d'au\s+moins|d'au\s+plus)\b",
     re.IGNORECASE,
 )
 
-# Définitions explicites ("on entend par « terme »")
-_DEF_RE = re.compile(
-    r"on\s+entend\s+par\s*[«\"]\s*(?P<term>[^»\"\n]{3,65}?)\s*[»\"]\s*(?P<body_snip>[^.;\n]{10,180})",
+# --- Famille `outdated` (QPC) : Extraction des censures Conseil constitutionnel ---
+_QPC_CENSURE_RE = re.compile(
+    r"(?:est\s+d[eé]clar[eé]e?|sont\s+d[eé]clar[eé]e?s?)\s+contraires?\s+[aà]\s+la\s+constitution",
     re.IGNORECASE,
 )
-
-# Verbes caractéristiques d'un article de pur renvoi (pour détection de cycles)
-_PURE_REF_HINT_RE = re.compile(
-    r"(?:s'appliqu|sont\s+applicables?|est\s+regi|dans\s+les\s+conditions\s+prevues|"
-    r"au\s+sens\s+de\s+l'article|mentionne[es]?\s+a\s+l'article|defini[es]?\s+a\s+l'article)",
-    re.IGNORECASE,
-)
-
-
-def clean_xml_text(raw_contenu: str) -> str:
-    txt = _TAG_RE.sub(" ", raw_contenu)
-    txt = html.unescape(txt)
-    return " ".join(txt.split())
+_DECIDE_SECTION_RE = re.compile(r"\bD[EÉ]CIDE\s*:(.*)$", re.DOTALL)
 
 
 def is_regulatory_num(norm_num: str) -> bool:
@@ -137,7 +180,6 @@ def is_legislative_num(norm_num: str) -> bool:
 
 
 def _extract_candidate_nums_raw(arts_seg: str) -> list[tuple[str, str]]:
-    """Extrait tous les numéros candidats `(raw, norm)` dans un segment de citation."""
     seg = _NOISE_TAIL_RE.sub("", arts_seg)
     seg = _NOISE_SUBITEM_RE.sub(" ", seg)
     out: list[tuple[str, str]] = []
@@ -148,52 +190,75 @@ def _extract_candidate_nums_raw(arts_seg: str) -> list[tuple[str, str]]:
             continue
         if len(norm_num) == 4 and norm_num.isdigit() and 1950 <= int(norm_num) <= 2035:
             continue
-        # Ignorer les tout petits chiffres isolés (ex. "1", "2", "3") sans préfixe sauf si CGI/civil/pénal
         out.append((raw_num, norm_num))
     return out
 
 
-def _tarjan_scc(graph: dict[tuple[str, str], set[tuple[str, str]]]) -> list[list[tuple[str, str]]]:
-    """Algorithme de Tarjan itératif/récursif pour trouver les composantes fortement connexes (cycles)."""
-    index = 0
-    indices: dict[tuple[str, str], int] = {}
-    lowlink: dict[tuple[str, str], int] = {}
-    stack: list[tuple[str, str]] = []
-    on_stack: set[tuple[str, str]] = set()
-    sccs: list[list[tuple[str, str]]] = []
+def extract_constit_censures(constit_tar: Path) -> list[dict]:
+    """
+    Scanne `Freemium_constit_global_*.tar.gz` pour extraire les articles de codes
+    explicitement déclarés « contraires à la Constitution » dans le dispositif (`DÉCIDE :`).
+    """
+    if not constit_tar.exists():
+        return []
+    pattern_tuple, alias_to_slug = build_code_alias_matcher(set(CODES.keys()))
+    forward_pat, _, _ = pattern_tuple
 
-    sys.setrecursionlimit(max(10_000, len(graph) + 2000))
-
-    def strongconnect(v: tuple[str, str]) -> None:
-        nonlocal index
-        indices[v] = index
-        lowlink[v] = index
-        index += 1
-        stack.append(v)
-        on_stack.add(v)
-        for w in graph.get(v, ()):
-            if w not in graph:
+    censures: list[dict] = []
+    with tarfile.open(constit_tar, "r|gz") as tar:
+        for m in tar:
+            if not m.isfile() or not m.name.endswith(".xml"):
                 continue
-            if w not in indices:
-                strongconnect(w)
-                lowlink[v] = min(lowlink[v], lowlink[w])
-            elif w in on_stack:
-                lowlink[v] = min(lowlink[v], indices[w])
-        if lowlink[v] == indices[v]:
-            comp: list[tuple[str, str]] = []
-            while True:
-                w = stack.pop()
-                on_stack.remove(w)
-                comp.append(w)
-                if w == v:
-                    break
-            if len(comp) >= 2:
-                sccs.append(comp)
+            f = tar.extractfile(m)
+            if f is None:
+                continue
+            try:
+                root = ET.fromstring(f.read())
+            except ET.ParseError:
+                continue
+            nat = (root.findtext(".//NATURE") or "").strip().upper()
+            if nat not in ("QPC", "DC"):
+                continue
+            date_dec = (root.findtext(".//DATE_DEC") or "").strip()
+            if date_dec < "2010-01-01":
+                continue
+            bloc = root.find(".//BLOC_TEXTUEL")
+            if bloc is None:
+                continue
+            raw_text = " ".join("".join(bloc.itertext()).split())
+            dm = _DECIDE_SECTION_RE.search(raw_text)
+            if not dm:
+                continue
+            dispositif = dm.group(1)[:3000]
+            if not _QPC_CENSURE_RE.search(dispositif):
+                continue
 
-    for node in list(graph.keys()):
-        if node not in indices:
-            strongconnect(node)
-    return sccs
+            dec_num = (root.findtext(".//NUMERO") or "").strip()
+            dec_id = (root.findtext(".//ID") or "").strip()
+            # Découper en phrases du dispositif et ne retenir que les phrases de censure directe
+            for sent in re.split(r"(?<=[.;])\s+", dispositif):
+                if not _QPC_CENSURE_RE.search(sent):
+                    continue
+                norm_sent = strip_accents_lower(sent)
+                # Exclure les censures portant uniquement sur une rédaction antérieure déjà remplacée
+                if "dans sa redaction resultant" in norm_sent or "dans leur redaction resultant" in norm_sent:
+                    # On garde quand même la date de décision : on ne signalera dans LEGI QUE si la version VIGUEUR est antérieure à date_dec !
+                    pass
+                for fm in forward_pat.finditer(norm_sent):
+                    slug = alias_to_slug.get(fm.group("f_code"))
+                    if not slug:
+                        continue
+                    for raw_c, norm_c in _extract_candidate_nums_raw(fm.group("f_arts")):
+                        censures.append({
+                            "dec_id": dec_id,
+                            "dec_num": f"{dec_num} {nat}",
+                            "date_dec": date_dec,
+                            "code_slug": slug,
+                            "art_num_raw": raw_c,
+                            "art_norm": norm_c,
+                            "sentence": sent.strip()[:260],
+                        })
+    return censures
 
 
 def analyze_articles_in_memory(
@@ -201,34 +266,40 @@ def analyze_articles_in_memory(
     alive_nums: dict[str, set[str]],
     dead_nums: dict[str, dict[str, tuple[str, str]]],
     vigueur_articles: list[dict],
+    constit_censures: list[dict] | None = None,
 ) -> dict:
     """
-    Exécute l'ensemble des vérifications statiques sur les articles extraits en mémoire.
-    Séparé du streaming tar.gz pour être 100 % testable unitairement.
+    Exécute l'ensemble des vérifications statiques 5 familles (0 €) en mémoire.
     """
     all_slugs = set(alive_nums.keys()) | set(dead_nums.keys())
     pattern_tuple, alias_to_slug = build_code_alias_matcher(all_slugs)
     forward_pat, reverse_pat, code_tail_pat = pattern_tuple
 
-    # Codes où les articles sont numérotés par lettre (L./R./D./A.) -> évite de prendre un chiffre isolé pour un numéro inexistant
     prefixed_codes = {
         sl
         for sl, nums in alive_nums.items()
         if nums and sum(1 for x in nums if re.match(r"^(?:LO|L|R|D|A)\d", x)) / len(nums) > 0.70
     }
 
+    # Index rapide (code_slug, norm_num) -> article VIGUEUR (pour croisement QPC)
+    vigueur_by_key: dict[tuple[str, str], dict] = {}
+    for a in vigueur_articles:
+        vigueur_by_key[(a["code_slug"], a["norm_num"])] = a
+
     dangling_abroge: list[dict] = []
-    dangling_inexistant: list[dict] = []
     orphan_decrees: list[dict] = []
+    self_refs: list[dict] = []
+    defunct_insts: list[dict] = []
     francs_hits: list[dict] = []
-    stale_deadlines: list[dict] = []
-    defs_by_code_term: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    held_unconstit: list[dict] = []
+    numbering_faults: list[dict] = []
+    wording_dup_words: list[dict] = []
+    wording_unbalanced: list[dict] = []
+    wording_threshold_gaps: list[dict] = []
 
-    # Graphe d'articles courts de pur renvoi pour détecter les cycles purs (A <-> B)
-    short_ref_graph: dict[tuple[str, str], set[tuple[str, str]]] = defaultdict(set)
-    short_article_meta: dict[tuple[str, str], dict] = {}
-
-    seen_dangling: set[tuple[str, str, str, str]] = set()
+    seen_dangling: set[tuple[str, str, str]] = set()
+    seen_self: set[str] = set()
+    seen_defunct: set[tuple[str, str]] = set()
 
     for art in vigueur_articles:
         src_slug = art["code_slug"]
@@ -236,98 +307,165 @@ def analyze_articles_in_memory(
         src_num_raw = art["num"]
         src_num = art["norm_num"]
         text_orig = art["text"]
+        paragraphs = art.get("paragraphs") or []
         if not text_orig:
             continue
         norm_text = strip_accents_lower(text_orig)
         src_is_reg = is_regulatory_num(src_num)
 
-        # 1. Anachronisme : montants encore en francs français
+        # --- FAMILLE `outdated` : Francs français ---
         if "franc" in norm_text and not _FRANCS_EXCLUDE_RE.search(norm_text):
             fm = _FRANCS_RE.search(norm_text)
             if fm:
-                ctx_start = max(0, fm.start() - 60)
-                ctx_end = min(len(text_orig), fm.end() + 80)
                 francs_hits.append({
                     "code_slug": src_slug,
                     "art_id": src_id,
                     "art_num": src_num_raw,
                     "match": fm.group("amt").strip(),
-                    "snippet": text_orig[ctx_start:ctx_end].strip(),
+                    "snippet": text_orig[max(0, fm.start() - 60) : min(len(text_orig), fm.end() + 80)].strip(),
                 })
 
-        # 2. Obligations ponctuelles (rapports au Parlement / gouvernement) échues avant 2016
-        if ("avant le " in norm_text or "au plus tard le " in norm_text) and any(
-            w in norm_text for w in ("gouvernement", "ministre", "commission", "autorite", "comite", "observatoire")
-        ):
-            sm = _STALE_REPORT_RE.search(norm_text)
-            if sm:
-                ctx_s = max(0, sm.start() - 20)
-                ctx_e = min(len(text_orig), sm.end() + 60)
-                stale_deadlines.append({
+        # --- FAMILLE `outdated` : Institutions/tribunaux officiellement supprimés ---
+        for inst_key, inst_lbl, inst_pat in DEFUNCT_INSTITUTIONS:
+            im = inst_pat.search(norm_text)
+            if not im:
+                continue
+            ctx = norm_text[max(0, im.start() - 90) : min(len(norm_text), im.end() + 90)]
+            if _HISTORICAL_CTX_RE.search(ctx):
+                continue
+            # Exclure Nouvelle-Calédonie / Polynésie / Wallis pour TI/TGI (où des TPI existent)
+            if inst_key in ("TI", "TGI") and any(
+                om in norm_text for om in ("nouvelle-caledonie", "polynesie", "wallis", "saint-pierre", "mayotte")
+            ):
+                continue
+            dk = (src_id, inst_key)
+            if dk not in seen_defunct:
+                seen_defunct.add(dk)
+                defunct_insts.append({
                     "code_slug": src_slug,
                     "art_id": src_id,
                     "art_num": src_num_raw,
-                    "year": int(sm.group("year")),
-                    "snippet": text_orig[ctx_s:ctx_e].strip(),
+                    "institution_key": inst_key,
+                    "institution_label": inst_lbl,
+                    "date_debut": art.get("date_debut", ""),
+                    "snippet": text_orig[max(0, im.start() - 60) : min(len(text_orig), im.end() + 100)].strip(),
                 })
 
-        # 3. Extraction des définitions explicites ("on entend par « ... »")
-        if "on entend par" in norm_text:
-            for dm in _DEF_RE.finditer(text_orig):
-                term_clean = strip_accents_lower(dm.group("term")).strip(" ,.;:")
-                if len(term_clean) >= 3:
-                    defs_by_code_term[(src_slug, term_clean)].append({
+        # --- FAMILLE `numbering` : Doublons & sauts de subdivisions romaines (I.-, II.-, III.-) ---
+        if paragraphs and not _ABROGE_MENTION_RE.search(text_orig):
+            rom_heads: list[str] = []
+            for p in paragraphs:
+                rm = _ROMAN_HEAD_RE.match(p)
+                if rm:
+                    rom_heads.append(rm.group(1))
+            if len(rom_heads) >= 2:
+                # Doublon (ex: deux "II.-" au niveau racine)
+                counts_r = Counter(rom_heads)
+                dups = [k for k, v in counts_r.items() if v >= 2]
+                if dups:
+                    numbering_faults.append({
+                        "kind": "DUPLICATE_SUBDIVISION",
+                        "code_slug": src_slug,
                         "art_id": src_id,
                         "art_num": src_num_raw,
-                        "term_raw": dm.group("term").strip(),
-                        "snippet": dm.group("body_snip").strip()[:160],
+                        "detail": f"Subdivision(s) de premier niveau dupliquée(s) : {', '.join(dups)} (séquence : {' → '.join(rom_heads)})",
+                        "snippet": text_orig[:220],
+                    })
+                else:
+                    # Saut (ex: I.- puis III.- sans II.- ni mention d'abrogation)
+                    idxs = [_ROMAN_IDX[r] for r in rom_heads if r in _ROMAN_IDX]
+                    if idxs and idxs == sorted(idxs):
+                        missing = [
+                            _ROMAN_ORDER[k]
+                            for k in range(idxs[0], idxs[-1])
+                            if k not in idxs
+                        ]
+                        if missing:
+                            numbering_faults.append({
+                                "kind": "SKIPPED_SUBDIVISION",
+                                "code_slug": src_slug,
+                                "art_id": src_id,
+                                "art_num": src_num_raw,
+                                "detail": f"Subdivision(s) sautée(s) sans mention d'abrogation : {', '.join(missing)} (séquence : {' → '.join(rom_heads)})",
+                                "snippet": text_orig[:220],
+                            })
+
+        # --- FAMILLE `wording` : Mots doublés involontaires ("le le", "de de", "et et"...) ---
+        dw = _DUP_WORD_RE.search(text_orig)
+        if dw:
+            # Éviter les faux positifs dans les formules mathématiques/tableaux ou noms composés
+            frag = text_orig[max(0, dw.start() - 50) : min(len(text_orig), dw.end() + 70)].strip()
+            # Exclure "de de" suivi d'une majuscule (nom de particule nobiliaire/géographique) ou "en en" (gérondif rare)
+            word_low = dw.group(1).lower()
+            after_tok = text_orig[dw.end() : dw.end() + 15].lstrip()
+            if not (word_low == "de" and after_tok and after_tok[0].isupper()) and word_low != "en":
+                wording_dup_words.append({
+                    "code_slug": src_slug,
+                    "art_id": src_id,
+                    "art_num": src_num_raw,
+                    "match": dw.group(0),
+                    "snippet": frag,
+                })
+
+        # --- FAMILLE `wording` : Guillemets français non fermés (`«` vs `»`) ---
+        n_open_g = text_orig.count("«")
+        n_close_g = text_orig.count("»")
+        if n_open_g != n_close_g and abs(n_open_g - n_close_g) == 1 and len(text_orig) <= 4000:
+            # Exclure les citations multi-paragraphes où LEGI répète « au début de chaque alinéa (n_open > n_close + 1 déjà exclu)
+            wording_unbalanced.append({
+                "code_slug": src_slug,
+                "art_id": src_id,
+                "art_num": src_num_raw,
+                "detail": f"Guillemets français déséquilibrés : {n_open_g} « vs {n_close_g} »",
+                "snippet": text_orig[:220],
+            })
+
+        # --- FAMILLE `wording` / `logic` : Trou de seuil strict (< X et > X sans = X) ---
+        if ("inférieur" in text_orig.lower() or "inferieur" in norm_text) and ("supérieur" in text_orig.lower() or "superieur" in norm_text):
+            if not _INCLUSIVE_GUARD_RE.search(text_orig):
+                lts = {(re.sub(r"\s+", "", m.group(1)), m.group(2).lower()[:3]) for m in _STRICT_LT_RE.finditer(text_orig)}
+                gts = {(re.sub(r"\s+", "", m.group(1)), m.group(2).lower()[:3]) for m in _STRICT_GT_RE.finditer(text_orig)}
+                gaps = lts & gts
+                if gaps:
+                    val_s, unit_s = sorted(gaps)[0]
+                    wording_threshold_gaps.append({
+                        "code_slug": src_slug,
+                        "art_id": src_id,
+                        "art_num": src_num_raw,
+                        "threshold": f"{val_s} ({unit_s})",
+                        "detail": f"Trou de seuil potentiel sur `{val_s}` : « inférieur à {val_s} » et « supérieur à {val_s} » sans mention d'égalité (`égal`, `au moins`, `au plus`).",
+                        "snippet": text_orig[:260],
                     })
 
-        # 4. Vérification des renvois d'articles (explicites + implicites intra-code)
+        # --- FAMILLE `reference` : Renvois vers articles ABROGÉS / Décrets zombies / Auto-renvois ---
         if "article" not in norm_text:
             continue
 
-        is_short_ref = len(text_orig) <= 450 and bool(_PURE_REF_HINT_RE.search(norm_text))
-        if is_short_ref:
-            short_article_meta[(src_slug, src_num)] = {
-                "art_id": src_id,
-                "art_num": src_num_raw,
-                "snippet": text_orig[:200],
-            }
-
-        def _check_ref(
-            tgt_slug: str,
-            raw_cand: str,
-            norm_cand: str,
-            ctx_start: int,
-            ctx_end: int,
-            explicit: bool,
-            clean_list_seg: bool = False,
-        ) -> None:
-            # Ignorer auto-référence triviale (ex. "du présent article") ou renvoi au même article
-            if tgt_slug == src_slug and norm_cand == src_num:
-                return
+        def _check_ref(tgt_slug: str, raw_cand: str, norm_cand: str, ctx_start: int, ctx_end: int, explicit: bool) -> None:
             ctx_window = norm_text[max(0, ctx_start - 90) : min(len(norm_text), ctx_end + 90)]
             if _HISTORICAL_CTX_RE.search(ctx_window):
                 return
 
-            tgt_alive = alive_nums.get(tgt_slug, set())
-            if norm_cand in tgt_alive:
-                if is_short_ref:
-                    short_ref_graph[(src_slug, src_num)].add((tgt_slug, norm_cand))
+            # Auto-renvoi absurde : l'article se cite explicitement par son propre numéro (hors titres d'annexes)
+            if tgt_slug == src_slug and norm_cand == src_num:
+                if explicit and src_id not in seen_self and "annexe" not in src_num_raw.lower():
+                    seen_self.add(src_id)
+                    self_refs.append({
+                        "code_slug": src_slug,
+                        "art_id": src_id,
+                        "art_num": src_num_raw,
+                        "snippet": text_orig[max(0, ctx_start - 50) : min(len(text_orig), ctx_end + 90)].strip(),
+                    })
                 return
 
-            # Si le radical avant un suffixe isolé mal collé est vivant, ne pas lever de fausse alerte
+            tgt_alive = alive_nums.get(tgt_slug, set())
+            if norm_cand in tgt_alive:
+                return
             if " " in raw_cand:
                 toks = raw_cand.split()
                 for k in range(len(toks) - 1, 0, -1):
-                    alt = normalize_art_num(" ".join(toks[:k]))
-                    if alt in tgt_alive:
-                        if is_short_ref:
-                            short_ref_graph[(src_slug, src_num)].add((tgt_slug, alt))
+                    if normalize_art_num(" ".join(toks[:k])) in tgt_alive:
                         return
-
-            # Pour les codes à préfixes (L./R./D./A.), ignorer les nombres nus sans préfixe (souvent alinéas/renvois partiels)
             if tgt_slug in prefixed_codes and not re.match(r"^(?:LO|L|R|D|A)\d", norm_cand):
                 return
 
@@ -336,9 +474,7 @@ def analyze_articles_in_memory(
                 return
             seen_dangling.add(dedup_key)
 
-            snippet = text_orig[max(0, ctx_start - 40) : min(len(text_orig), ctx_end + 80)].strip()
             dead_info = dead_nums.get(tgt_slug, {}).get(norm_cand)
-
             if dead_info is not None:
                 etat_mort, date_fin = dead_info
                 rec = {
@@ -352,48 +488,23 @@ def analyze_articles_in_memory(
                     "tgt_date_fin": date_fin,
                     "same_code": src_slug == tgt_slug,
                     "explicit": explicit,
-                    "snippet": snippet,
+                    "snippet": text_orig[max(0, ctx_start - 40) : min(len(text_orig), ctx_end + 80)].strip(),
                 }
                 dangling_abroge.append(rec)
                 if src_is_reg and is_legislative_num(norm_cand) and src_slug == tgt_slug:
                     orphan_decrees.append(rec)
-            elif (
-                explicit
-                and clean_list_seg
-                and norm_cand not in alive_nums.get(src_slug, set())
-                and re.match(r"^(?:LO|L|R|D|A)\d{1,4}-\d+", norm_cand)
-            ):
-                # Ne lever INEXISTANT que sur une liste d'articles pure (sans proposition verbale intercalée)
-                # et absente aussi du code source pour garantir ~0 faux positif !
-                dangling_inexistant.append({
-                    "src_code": src_slug,
-                    "src_art_id": src_id,
-                    "src_art_num": src_num_raw,
-                    "tgt_code": tgt_slug,
-                    "tgt_art_num": raw_cand,
-                    "tgt_norm": norm_cand,
-                    "same_code": src_slug == tgt_slug,
-                    "snippet": snippet,
-                })
 
-        # A) Citations explicites "article(s) X du présent code"
         for m in _SAME_CODE_RE.finditer(norm_text):
-            seg_a = m.group("arts")
-            clean_seg = not bool(_NON_LIST_WORD_RE.search(seg_a))
-            for raw_c, norm_c in _extract_candidate_nums_raw(seg_a):
-                _check_ref(src_slug, raw_c, norm_c, m.start(), m.end(), explicit=True, clean_list_seg=clean_seg)
+            for raw_c, norm_c in _extract_candidate_nums_raw(m.group("arts")):
+                _check_ref(src_slug, raw_c, norm_c, m.start(), m.end(), explicit=True)
 
-        # B) Citations explicites "article(s) X du <autre code>"
         for m in forward_pat.finditer(norm_text):
             tgt = alias_to_slug.get(m.group("f_code"))
             if not tgt:
                 continue
-            seg_f = m.group("f_arts")
-            clean_seg = not bool(_NON_LIST_WORD_RE.search(seg_f))
-            for raw_c, norm_c in _extract_candidate_nums_raw(seg_f):
-                _check_ref(tgt, raw_c, norm_c, m.start(), m.end(), explicit=True, clean_list_seg=clean_seg)
+            for raw_c, norm_c in _extract_candidate_nums_raw(m.group("f_arts")):
+                _check_ref(tgt, raw_c, norm_c, m.start(), m.end(), explicit=True)
 
-        # C) Visas / reverse "du <code_name>, notamment son article X"
         if "notamment" in norm_text:
             for m in reverse_pat.finditer(norm_text):
                 pref = norm_text[max(0, m.start() - 120) : m.start()]
@@ -403,15 +514,10 @@ def analyze_articles_in_memory(
                 tgt = alias_to_slug.get(cm.group("r_code"))
                 if not tgt:
                     continue
-                seg_r = m.group("r_arts")
-                clean_seg = not bool(_NON_LIST_WORD_RE.search(seg_r))
-                for raw_c, norm_c in _extract_candidate_nums_raw(seg_r):
-                    _check_ref(tgt, raw_c, norm_c, m.start(), m.end(), explicit=True, clean_list_seg=clean_seg)
+                for raw_c, norm_c in _extract_candidate_nums_raw(m.group("r_arts")):
+                    _check_ref(tgt, raw_c, norm_c, m.start(), m.end(), explicit=True)
 
-        # D) Citations implicites intra-code préfixées (ex. "l'article L. 123-4" sans autre code mentionné dans l'article)
-        # On vérifie que la phrase ne cite pas un autre texte juste après, et on ne retient que les cibles PROUVÉES ABROGÉES dans src_slug
-        other_codes_mentioned = bool(forward_pat.search(norm_text))
-        if not other_codes_mentioned:
+        if not forward_pat.search(norm_text):
             for m in _IMPLICIT_PREFIXED_RE.finditer(norm_text):
                 tail = norm_text[m.end() : m.end() + 70]
                 if _OTHER_TEXT_AFTER_RE.match(tail):
@@ -421,44 +527,30 @@ def analyze_articles_in_memory(
                 if norm_c:
                     _check_ref(src_slug, raw_c, norm_c, m.start(), m.end(), explicit=False)
 
-    # 5. Cycles purs de renvois via Tarjan SCC sur les articles courts de pur renvoi
-    sccs = _tarjan_scc(short_ref_graph)
-    circular_refs: list[dict] = []
-    for comp in sccs:
-        circular_refs.append({
-            "size": len(comp),
-            "nodes": [
-                {
-                    "code_slug": sl,
-                    "art_num": short_article_meta.get((sl, num), {}).get("art_num", num),
-                    "art_id": short_article_meta.get((sl, num), {}).get("art_id", ""),
-                    "snippet": short_article_meta.get((sl, num), {}).get("snippet", ""),
-                }
-                for sl, num in sorted(comp)
-            ],
-        })
-
-    # 6. Définitions multiples du même terme au sein d'un même code
-    duplicate_defs: list[dict] = []
-    for (sl, term), entries in sorted(defs_by_code_term.items()):
-        # Garder uniquement si >= 2 articles DISTINCTS définissent ce terme avec des formulations différentes
-        uniq_arts = {e["art_id"]: e for e in entries}
-        if len(uniq_arts) >= 2:
-            snips = {strip_accents_lower(e["snippet"][:80]) for e in uniq_arts.values()}
-            if len(snips) >= 2:
-                duplicate_defs.append({
-                    "code_slug": sl,
-                    "term": term,
-                    "count": len(uniq_arts),
-                    "occurrences": list(uniq_arts.values())[:6],
+    # --- FAMILLE `outdated` (QPC) : Articles censurés par le Conseil constitutionnel encore VIGUEUR ---
+    seen_qpc: set[tuple[str, str]] = set()
+    for cen in constit_censures or []:
+        key = (cen["code_slug"], cen["art_norm"])
+        art_v = vigueur_by_key.get(key)
+        if not art_v:
+            continue
+        # Critère rigoureux : la version VIGUEUR actuelle est ANTÉRIEURE à la décision de censure QPC/DC
+        # (et décision antérieure à 2025-11-01 pour exclure les abrogations différées encore en cours de délai)
+        art_dd = art_v.get("date_debut", "")
+        if art_dd and cen["date_dec"] < "2025-11-01" and art_dd < cen["date_dec"]:
+            qkey = (art_v["art_id"], cen["dec_num"])
+            if qkey not in seen_qpc:
+                seen_qpc.add(qkey)
+                held_unconstit.append({
+                    "code_slug": cen["code_slug"],
+                    "art_id": art_v["art_id"],
+                    "art_num": art_v["num"],
+                    "art_date_debut": art_dd,
+                    "dec_id": cen["dec_id"],
+                    "dec_num": cen["dec_num"],
+                    "date_dec": cen["date_dec"],
+                    "sentence": cen["sentence"],
                 })
-    duplicate_defs.sort(key=lambda x: -x["count"])
-
-    # Agrégats par code
-    by_code_abroge = Counter(x["src_code"] for x in dangling_abroge)
-    by_code_inex = Counter(x["src_code"] for x in dangling_inexistant)
-    by_code_orphan = Counter(x["src_code"] for x in orphan_decrees)
-    by_code_francs = Counter(x["code_slug"] for x in francs_hits)
 
     return {
         "summary": {
@@ -466,33 +558,41 @@ def analyze_articles_in_memory(
             "vigueur_articles_scanned": len(vigueur_articles),
             "dangling_ref_abroge": len(dangling_abroge),
             "dangling_ref_abroge_explicit": sum(1 for x in dangling_abroge if x["explicit"]),
-            "dangling_ref_inexistant": len(dangling_inexistant),
             "orphan_decrees": len(orphan_decrees),
-            "circular_ref_cycles": len(circular_refs),
+            "self_references": len(self_refs),
+            "defunct_institutions": len(defunct_insts),
             "anachronism_francs": len(francs_hits),
-            "stale_report_deadlines": len(stale_deadlines),
-            "duplicate_definitions": len(duplicate_defs),
+            "held_unconstitutional_qpc": len(held_unconstit),
+            "numbering_faults": len(numbering_faults),
+            "wording_dup_words": len(wording_dup_words),
+            "wording_unbalanced_guillemets": len(wording_unbalanced),
+            "wording_threshold_gaps": len(wording_threshold_gaps),
         },
-        "top_codes_dangling_abroge": by_code_abroge.most_common(15),
-        "top_codes_dangling_inexistant": by_code_inex.most_common(15),
-        "top_codes_orphan_decrees": by_code_orphan.most_common(15),
-        "top_codes_francs": by_code_francs.most_common(15),
+        "top_codes_dangling_abroge": Counter(x["src_code"] for x in dangling_abroge).most_common(15),
+        "top_defunct_institutions": Counter(x["institution_key"] for x in defunct_insts).most_common(20),
         "dangling_ref_abroge": dangling_abroge,
-        "dangling_ref_inexistant": dangling_inexistant,
         "orphan_decrees": orphan_decrees,
-        "circular_refs": circular_refs,
+        "self_references": self_refs,
+        "defunct_institutions": defunct_insts,
         "anachronism_francs": francs_hits,
-        "stale_report_deadlines": stale_deadlines,
-        "duplicate_definitions": duplicate_defs,
+        "held_unconstitutional_qpc": held_unconstit,
+        "numbering_faults": numbering_faults,
+        "wording_dup_words": wording_dup_words,
+        "wording_unbalanced_guillemets": wording_unbalanced,
+        "wording_threshold_gaps": wording_threshold_gaps,
     }
 
 
-def scan_legi_tar(tar_path: Path) -> dict:
-    """Passe streaming unique sur `Freemium_legi_global_*.tar.gz` (tous les codes en vigueur)."""
+def scan_legi_tar(tar_path: Path, constit_tar: Path | None = None) -> dict:
+    """Passe streaming unique sur `Freemium_legi_global_*.tar.gz` + croisement `CONSTIT`."""
     lid_to_slug = {meta["legitext_id"]: slug for slug, meta in CODES.items()}
     alive_nums: dict[str, set[str]] = defaultdict(set)
     dead_nums: dict[str, dict[str, tuple[str, str]]] = defaultdict(dict)
     vigueur_articles: list[dict] = []
+
+    censures = extract_constit_censures(constit_tar) if constit_tar and constit_tar.exists() else []
+    if censures:
+        print(f"[LEGI-LINT] {len(censures):,} citations de censure QPC/DC extraites depuis {constit_tar.name}", flush=True)
 
     scanned = 0
     with tarfile.open(tar_path, "r|gz") as tar:
@@ -526,20 +626,34 @@ def scan_legi_tar(tar_path: Path) -> dict:
 
             scanned += 1
             if scanned % 100_000 == 0:
-                print(f"  [LEGI-LINT] {scanned:,} versions d'articles scannées ({len(vigueur_articles):,} VIGUEUR)...", flush=True)
+                print(f"  [LEGI-LINT] {scanned:,} versions lues ({len(vigueur_articles):,} VIGUEUR)...", flush=True)
 
             if etat in ALIVE_STATES:
                 alive_nums[slug].add(norm_num)
                 if etat == "VIGUEUR":
                     art_id = (root.findtext(".//META_COMMUN/ID") or "").strip()
+                    date_debut = (root.findtext(".//META_ARTICLE/DATE_DEBUT") or "").strip()
                     cont_el = root.find(".//BLOC_TEXTUEL/CONTENU")
-                    text = " ".join("".join(cont_el.itertext()).split()) if cont_el is not None else ""
+                    if cont_el is not None:
+                        raw_inner = ET.tostring(cont_el, encoding="unicode")
+                        chunks = re.split(r"</p>|<br\s*/?>", raw_inner, flags=re.IGNORECASE)
+                        paragraphs = [
+                            " ".join(html.unescape(_TAG_RE.sub(" ", c)).split())
+                            for c in chunks
+                        ]
+                        paragraphs = [p for p in paragraphs if p]
+                        text = " ".join(paragraphs)
+                    else:
+                        paragraphs = []
+                        text = ""
                     vigueur_articles.append({
                         "code_slug": slug,
                         "art_id": art_id,
                         "num": num_raw,
                         "norm_num": norm_num,
+                        "date_debut": date_debut,
                         "text": text,
+                        "paragraphs": paragraphs,
                     })
             elif etat in DEAD_STATES:
                 date_fin = (root.findtext(".//META_ARTICLE/DATE_FIN") or "").strip()
@@ -555,15 +669,21 @@ def scan_legi_tar(tar_path: Path) -> dict:
         alive_nums=dict(alive_nums),
         dead_nums={k: dict(v) for k, v in dead_nums.items()},
         vigueur_articles=vigueur_articles,
+        constit_censures=censures,
     )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Compilateur / Linter statique du droit français (LEGI, 0 €).")
+    parser = argparse.ArgumentParser(description="Compilateur / Linter statique 5 familles du droit français (0 €).")
     parser.add_argument(
         "--tar",
         type=Path,
         default=PROJECT_ROOT / "extracted" / "Freemium_legi_global_20261108-140000.tar.gz",
+    )
+    parser.add_argument(
+        "--constit-tar",
+        type=Path,
+        default=PROJECT_ROOT / "extracted" / "opendata" / "Freemium_constit_global_20261108-140000.tar.gz",
     )
     parser.add_argument(
         "--output",
@@ -572,22 +692,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    res = scan_legi_tar(args.tar)
+    res = scan_legi_tar(args.tar, constit_tar=args.constit_tar)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
 
     s = res["summary"]
-    print("\n================ BILAN COMPILATEUR LEGI (0 €) ================")
-    print(f"  Codes analysés                                  : {s['codes_scanned']}")
-    print(f"  Articles VIGUEUR analysés                       : {s['vigueur_articles_scanned']:,}")
-    print(f"  1. Pointeurs morts vers article ABROGÉ          : {s['dangling_ref_abroge']:,} (dont explicites : {s['dangling_ref_abroge_explicit']:,})")
-    print(f"  2. Renvois explicites vers numéro INEXISTANT    : {s['dangling_ref_inexistant']:,}")
-    print(f"  3. Décrets/arrêtés zombies (R/D/A -> L abrogé)  : {s['orphan_decrees']:,}")
-    print(f"  4. Cycles purs de renvois (A <-> B)             : {s['circular_ref_cycles']:,}")
-    print(f"  5. Anachronismes : montants encore en francs    : {s['anachronism_francs']:,}")
-    print(f"  6. Rapports/échéances dépassés (< 2016) VIGUEUR : {s['stale_report_deadlines']:,}")
-    print(f"  7. Termes définis plusieurs fois (même code)    : {s['duplicate_definitions']:,}")
-    print(f"\nRapport complet sauvegardé -> {args.output}")
+    print("\n================ COMPILATEUR LEGI — 5 FAMILLES (0 €) ================")
+    print(f"  Codes analysés / Articles VIGUEUR               : {s['codes_scanned']} / {s['vigueur_articles_scanned']:,}")
+    print(f"  [reference] Pointeurs morts (ABROGÉ/TRANSFÉRÉ)  : {s['dangling_ref_abroge']:,}")
+    print(f"  [reference] Décrets zombies (R/D/A -> L abrogé) : {s['orphan_decrees']:,}")
+    print(f"  [reference] Auto-renvois explicites             : {s['self_references']:,}")
+    print(f"  [outdated]  Institutions/tribunaux disparus     : {s['defunct_institutions']:,}")
+    print(f"  [outdated]  Montants encore en francs           : {s['anachronism_francs']:,}")
+    print(f"  [outdated]  Articles censurés QPC/DC VIGUEUR    : {s['held_unconstitutional_qpc']:,}")
+    print(f"  [numbering] Doublons / sauts de subdivisions    : {s['numbering_faults']:,}")
+    print(f"  [wording]   Mots doublés (« le le », « de de ») : {s['wording_dup_words']:,}")
+    print(f"  [wording]   Guillemets déséquilibrés (« / »)    : {s['wording_unbalanced_guillemets']:,}")
+    print(f"  [wording]   Trous de seuils (< X et > X)        : {s['wording_threshold_gaps']:,}")
+    print(f"\nTop institutions disparues : {res['top_defunct_institutions'][:10]}")
+    print(f"Rapport complet sauvegardé -> {args.output}")
     return 0
 
 
