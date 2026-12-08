@@ -547,13 +547,17 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertIn("theorem l1244_3_1_carence_non_monotone", res["lean4_source"])
 
         res_all = prove_french_law.run_all_domain_proofs(cache_path=Path("__nonexistent__"))
-        self.assertEqual(res_all["codes_count"], 7)
-        self.assertEqual(res_all["proofs_total"], 12)
-        self.assertEqual(res_all["proofs_verified"], 12)
+        self.assertEqual(res_all["codes_count"], 11)
+        self.assertEqual(res_all["proofs_total"], 16)
+        self.assertEqual(res_all["proofs_verified"], 16)
         self.assertIn("theorem urbanisme_r421_14_vs_17_gap_20m2", res_all["lean4_source"])
         self.assertIn("theorem conso_l221_20_vs_21_unsat", res_all["lean4_source"])
         self.assertIn("theorem cgi_219_falaise_is_pme", res_all["lean4_source"])
         self.assertIn("theorem penal_132_9_gap_delit_1an", res_all["lean4_source"])
+        self.assertIn("theorem electoral_l264_municipales_blocage", res_all["lean4_source"])
+        self.assertIn("theorem sante_r6152_942_gap_6mois", res_all["lean4_source"])
+        self.assertIn("theorem cgct_indemnite_elus_gap_100eur", res_all["lean4_source"])
+        self.assertIn("theorem transports_r3211_27_gap_12tonnes", res_all["lean4_source"])
 
 
 if __name__ == "__main__":

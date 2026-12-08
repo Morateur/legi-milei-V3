@@ -96,7 +96,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Preuves formelles de fond — 7 codes français (SymPy &amp; Lean 4)</title>
+<title>Preuves formelles de fond — {data['codes_count']} codes français (SymPy &amp; Lean 4)</title>
 <style>
   :root {{
     --bg: #0b1020; --panel: #131a30; --panel2: #0f1629; --border: #26335c;
@@ -159,7 +159,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
       <a class="nav-pill" href="index.html">← Explorateur V3</a>
       <a class="nav-pill" href="linter.html">Compilateur LEGI (5 familles)</a>
       <a class="nav-pill" href="axioms.html">Axiomes &amp; Indétermination (V4)</a>
-      <a class="nav-pill active" href="proofs.html">Preuves Formelles · 7 codes (SymPy &amp; Lean 4)</a>
+      <a class="nav-pill active" href="proofs.html">Preuves Formelles · {data['codes_count']} codes (SymPy &amp; Lean 4)</a>
     </div>
     <div class="nav-pills">
       <a class="nav-pill" href="../formal/DroitFrancaisPreuves.lean" download>Télécharger DroitFrancaisPreuves.lean</a>
@@ -167,10 +167,10 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
     </div>
   </div>
 
-  <h1>Preuves formelles de fond — 7 codes français (SymPy &amp; Lean 4)</h1>
+  <h1>Preuves formelles de fond — {data['codes_count']} codes français (SymPy &amp; Lean 4)</h1>
   <p class="subtitle">
     Formalisation exacte de blocs normatifs calculables sur <strong>{data['codes_count']} grands codes officiels</strong>
-    (Travail, Urbanisme, Consommation, Route, Commande publique, Impôts, Pénal).
+    (Travail, Urbanisme, Consommation, Route, Commande publique, Impôts, Pénal, Électoral, Santé publique, CGCT, Transports).
     Contrairement aux anomalies de forme d'un linter syntaxique, ces <strong>{data['proofs_verified']} théorèmes</strong> démontrent mathématiquement des
     <strong>contradictions arithmétiques (UNSAT)</strong>, des <strong>trous de couverture</strong>, une <strong>clause morte</strong> et des <strong>falaises non monotones</strong> directement sur les textes officiels LEGI.
   </p>
@@ -181,7 +181,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
       <strong>{data['proofs_verified']} / {data['proofs_total']}</strong> prouvés par le solveur symbolique <code>SymPy</code> + fichier <strong>Lean 4 core</strong> autonome (zéro dépendance Mathlib, tactiques <code>omega</code> / <code>decide</code>).
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn-lean" onclick="copyAllLean(this)">Copier les 12 preuves Lean 4</button>
+      <button class="btn-lean" onclick="copyAllLean(this)">Copier les {data['proofs_total']} preuves Lean 4</button>
       <a class="nav-pill" href="https://live.lean-lang.org/" target="_blank">Tester dans Lean 4 Web ↗</a>
     </div>
   </div>

@@ -318,7 +318,7 @@ def build_axioms_dashboard(
       <a class="nav-pill" href="index.html">← Explorateur V3 (8 codes)</a>
       <a class="nav-pill" href="linter.html">Compilateur LEGI (5 familles)</a>
       <a class="nav-pill active" href="axioms.html">Axiomes &amp; Indétermination (V4)</a>
-      <a class="nav-pill" href="proofs.html">Preuves Formelles · 7 codes (Lean 4)</a>
+      <a class="nav-pill" href="proofs.html">Preuves Formelles · 11 codes (Lean 4)</a>
     </div>
     <div class="nav-pills">
       <a class="nav-pill" href="../data/axioms_findings.csv" download>Télécharger CSV open data</a>
