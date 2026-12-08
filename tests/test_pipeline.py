@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
-from scripts import audit_coherence, audit_jurisprudence, legi_axioms_analyzer, legi_linter, legi_logic_auditor, prove_code_travail
+from scripts import audit_coherence, audit_jurisprudence, legi_axioms_analyzer, legi_linter, legi_logic_auditor, prove_code_travail, prove_french_law
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -545,6 +545,15 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertIn("theorem l1235_3_cumul_unsat_2ans", res["lean4_source"])
         self.assertIn("theorem l1221_25_prevenance_4mois_unsat", res["lean4_source"])
         self.assertIn("theorem l1244_3_1_carence_non_monotone", res["lean4_source"])
+
+        res_all = prove_french_law.run_all_domain_proofs(cache_path=Path("__nonexistent__"))
+        self.assertEqual(res_all["codes_count"], 7)
+        self.assertEqual(res_all["proofs_total"], 12)
+        self.assertEqual(res_all["proofs_verified"], 12)
+        self.assertIn("theorem urbanisme_r421_14_vs_17_gap_20m2", res_all["lean4_source"])
+        self.assertIn("theorem conso_l221_20_vs_21_unsat", res_all["lean4_source"])
+        self.assertIn("theorem cgi_219_falaise_is_pme", res_all["lean4_source"])
+        self.assertIn("theorem penal_132_9_gap_delit_1an", res_all["lean4_source"])
 
 
 if __name__ == "__main__":
