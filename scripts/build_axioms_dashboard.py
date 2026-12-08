@@ -23,6 +23,16 @@ OUT_HTML = PROJECT_ROOT / "docs" / "axioms.html"
 OUT_SUMMARY = PROJECT_ROOT / "data" / "axioms_summary.json"
 OUT_CSV = PROJECT_ROOT / "data" / "axioms_findings.csv"
 
+# Codes majoritairement procéduraux / visas d'ouverture d'instance (biais de citation récurrente)
+PROCEDURAL_CODES = {
+    "code_justice_admin",
+    "code_proc_civ",
+    "code_proc_penale",
+    "code_proc_civ_exec",
+    "code_ceseda",
+    "livre_proc_fiscales",
+}
+
 
 def _code_label(slug: str) -> str:
     return CODES.get(slug, {}).get("titre", slug)
@@ -44,17 +54,17 @@ def build_axioms_dashboard(
     axe2 = raw["axe2"]
     axe3 = raw["axe3"]
 
-    # Enrichir les noms de codes lisibles
+    # Enrichir les noms de codes lisibles + drapeau procédure/visa
     amb_by_code = [
         {**x, "code": _code_label(x["code_slug"])}
         for x in axe1.get("ambiguity_by_code", [])[:15]
     ]
     factories = [
-        {**x, "code": _code_label(x["code_slug"])}
-        for x in axe1.get("litigation_factories", [])[:150]
+        {**x, "code": _code_label(x["code_slug"]), "is_proc": x["code_slug"] in PROCEDURAL_CODES}
+        for x in axe1.get("litigation_factories", [])[:200]
     ]
     bombs = [
-        {**x, "code": _code_label(x["code_slug"])}
+        {**x, "code": _code_label(x["code_slug"]), "is_proc": x["code_slug"] in PROCEDURAL_CODES}
         for x in axe1.get("interpretation_bombs", [])[:150]
     ]
     root_axioms = [
@@ -339,9 +349,9 @@ def build_axioms_dashboard(
       <div class="sub">de taux de contentieux (×{mult_mean:.1f} de décisions moy.) entre articles déterminés (0) et très flous (30–44)</div>
     </div>
     <div class="kpi o">
-      <div class="lbl">Axe 1 · Zones d'interprétation</div>
+      <div class="lbl">Axe 1 · Standards ouverts</div>
       <div class="val">{s['axe1_litigation_factories']:,} + {s['axe1_interpretation_bombs']:,}</div>
-      <div class="sub">usines à contentieux (jugées) + bombes dormantes (0 décision)</div>
+      <div class="sub">standards très sollicités (jugés) + standards dormants (0 décision)</div>
     </div>
     <div class="kpi g">
       <div class="lbl">Axe 2 · Axiomes &amp; Définitions</div>
@@ -376,12 +386,25 @@ def build_axioms_dashboard(
       </div>
     </div>
 
+    <div class="box" style="margin-bottom:14px;border-left:4px solid var(--cyan)">
+      <div style="font-size:13px;color:#cbd5e1">
+        <strong>Note méthodologique :</strong> un score d'indétermination élevé <strong>n'est pas un défaut en soi</strong>.
+        En droit, certaines notions-cadres sont délibérément ouvertes pour laisser une marge d'appréciation au juge (ex. le référé-liberté <code>L. 521-2</code> CJA).
+        De plus, les articles de procédure (CJA, CPC, CPP, CESEDA, LPF) cumulent mécaniquement des citations en tant que visas obligatoires.
+        Par défaut, le filtre ci-dessous isole les <strong>règles de fond</strong> ; cliquez sur <em>Inclure procédure &amp; visas</em> pour voir l'ensemble.
+      </div>
+    </div>
+
     <div class="controls">
       <div class="subpills" id="axe1-mode">
-        <button class="subpill active" data-mode="factories">Usines à contentieux (flous × jugés)</button>
-        <button class="subpill" data-mode="bombs">Bombes à interprétation (flous, 0 décision)</button>
+        <button class="subpill active" data-mode="factories">Standards ouverts très sollicités (jugés)</button>
+        <button class="subpill" data-mode="bombs">Standards ouverts dormants (0 décision)</button>
       </div>
-      <input type="search" id="axe1-search" placeholder="Filtrer par code, article, standard flou (ex: ordre public, CESEDA, bonne foi…)">
+      <div class="subpills" id="axe1-scope">
+        <button class="subpill active" data-scope="fond">Règles de fond uniquement</button>
+        <button class="subpill" data-scope="all">Inclure procédure &amp; visas (CJA, CPC, CESEDA…)</button>
+      </div>
+      <input type="search" id="axe1-search" placeholder="Filtrer par code, article, standard flou (ex: intérêt public majeur, CGI, bonne foi…)">
     </div>
     <div class="count-note" id="axe1-count"></div>
     <div class="cards" id="axe1-list"></div>
@@ -467,21 +490,28 @@ function renderCharts() {{
 
 // --- Rendu Axe 1 ---
 let axe1Mode = "factories";
+let axe1Scope = "fond";
 function renderAxe1() {{
   const q = document.getElementById("axe1-search").value.trim().toLowerCase();
   const src = axe1Mode === "factories" ? DATA.factories : DATA.bombs;
-  const rows = src.filter(x => !q || (x.code + " " + x.art_num + " " + x.fuzzy_labels.join(" ") + " " + x.snippet).toLowerCase().includes(q));
-  document.getElementById("axe1-count").textContent = `${{rows.length}} article(s) affiché(s)`;
+  const rows = src.filter(x =>
+    (axe1Scope === "all" || !x.is_proc) &&
+    (!q || (x.code + " " + x.art_num + " " + x.fuzzy_labels.join(" ") + " " + x.snippet).toLowerCase().includes(q))
+  );
+  const scopeLbl = axe1Scope === "fond" ? "règles de fond uniquement" : "fond + procédure/visas";
+  document.getElementById("axe1-count").textContent = `${{rows.length}} article(s) affiché(s) (${{scopeLbl}})`;
   document.getElementById("axe1-list").innerHTML = rows.slice(0, 80).map(x => {{
     const isBomb = axe1Mode === "bombs";
     const badges = (x.fuzzy_labels || []).map(f => `<span class="badge amber">${{esc(f)}}</span>`).join("");
+    const procBadge = x.is_proc ? `<span class="badge violet">Procédure / visa</span>` : "";
     const juri = isBomb
       ? `<span class="badge violet">0 décision recensée (dormant)</span>`
       : `<span class="badge red">${{x.juri_total.toLocaleString("fr-FR")}} décisions (Admin ${{x.juri_admin}} · Cass ${{x.juri_cass}} · QPC ${{x.juri_constit}})</span>`;
     return `<div class="card ${{isBomb ? "bomb" : "sev-HAUTE"}}">
       <div class="card-head">
         <div class="badges">
-          <span class="badge">Score flou ${{x.ambiguity_score}}/100</span>
+          <span class="badge">Score ouverture ${{x.ambiguity_score}}/100</span>
+          ${{procBadge}}
           ${{juri}}
           ${{badges}}
         </div>
@@ -504,6 +534,14 @@ document.querySelectorAll("#axe1-mode .subpill").forEach(p => {{
     document.querySelectorAll("#axe1-mode .subpill").forEach(b => b.classList.remove("active"));
     p.classList.add("active");
     axe1Mode = p.dataset.mode;
+    renderAxe1();
+  }});
+}});
+document.querySelectorAll("#axe1-scope .subpill").forEach(p => {{
+  p.addEventListener("click", () => {{
+    document.querySelectorAll("#axe1-scope .subpill").forEach(b => b.classList.remove("active"));
+    p.classList.add("active");
+    axe1Scope = p.dataset.scope;
     renderAxe1();
   }});
 }});
