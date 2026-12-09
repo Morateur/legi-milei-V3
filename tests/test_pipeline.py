@@ -702,6 +702,64 @@ class TestLegiMileiV2(unittest.TestCase):
             self.assertIn("BAROMETRE_DECRET_MANQUANT", (tp / "faults.csv").read_text(encoding="utf-8"))
             self.assertIn("JORFTEXT000038261631", html_txt)
 
+    def test_prompt_v3_reasoning_order_and_new_fields(self):
+        # 1. Ordre « raisonnement d'abord » du schéma JSON V3.5
+        keys = list(prompting.JSON_SCHEMA_V3["properties"].keys())
+        self.assertLess(keys.index("articles_cles"), keys.index("categorie"))
+        self.assertLess(keys.index("drapeaux"), keys.index("categorie"))
+        self.assertLess(keys.index("scores"), keys.index("categorie"))
+        self.assertLess(keys.index("justification"), keys.index("categorie"))
+        self.assertEqual(keys[-1], "confiance")
+
+        # 2. Validation d'un payload V3.5 complet (Code du travail + RENDRE_SUPPLETIF)
+        raw_v3 = {
+            "articles_cles": ["L. 2312-18"],
+            "drapeaux": ["CONST", "OIT"],
+            "scores": {
+                "necessite_ordre_public": 2,
+                "fardeau_bureaucratique": 5,
+                "substituabilite": 4,
+                "impact_economique": 5,
+            },
+            "justification": "La BDESE impose dès 50 salariés une base lourde facilement renvoyable à l'accord d'entreprise.",
+            "categorie": "FACULTATIF",
+            "action_recommandee": "RENDRE_SUPPLETIF",
+            "vehicule_juridique": "LOI_ORDINAIRE",
+            "public_impacte": "PME_TPE",
+            "alternative": "accord d'entreprise libre ou comptes annuels",
+            "proposition_concrete": "Relever le seuil BDESE à 250 salariés et la rendre supplétive (L. 2312-21).",
+            "confiance": 88,
+        }
+        ok, norm, err = prompting.validate_classification(raw_v3)
+        self.assertTrue(ok, err)
+        self.assertEqual(norm["action_recommandee"], "RENDRE_SUPPLETIF")
+        self.assertEqual(norm["scores"]["impact_economique"], 5)
+        self.assertEqual(norm["public_impacte"], "PME_TPE")
+        self.assertIn("OIT", norm["drapeaux"])
+        self.assertIn("BDESE", norm["proposition_concrete"])
+
+        # 3. Garde-fou anti-décret captif dès la validation
+        captive = dict(raw_v3, vehicule_juridique="DECRET_AUTONOME", action_recommandee="ABROGER")
+        ok2, norm2, _ = prompting.validate_classification(captive, has_base_legislative=True)
+        self.assertTrue(ok2)
+        self.assertEqual(norm2["vehicule_juridique"], "LOI_PUIS_DECRET")
+        self.assertIn("DECRET_APPLICATION", norm2["drapeaux"])
+
+        # 4. Injection des signaux V4 (alertes compilateur + flou) dans le user prompt
+        up = prompting.build_user_prompt(
+            code_titre="Code du travail",
+            breadcrumb="Livre II > BDESE",
+            section_id="LEGISCTA00001",
+            nb_articles=3,
+            nature_dominante="Législative (L.)",
+            payload="Art. L. 2312-18...",
+            truncated=False,
+            linter_alerts=["DANGLING_ABROGE: Art. L. 2312-18 -> L. 123-4"],
+            ambiguity_score_max=28,
+        )
+        self.assertIn("compilateur V4", up)
+        self.assertIn("28/45", up)
+
 
 if __name__ == "__main__":
     unittest.main()

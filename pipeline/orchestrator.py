@@ -117,6 +117,46 @@ def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str
     return signals, has_any
 
 
+def _load_v4_article_signals() -> tuple[dict[str, list[str]], dict[str, int]]:
+    """
+    Charge les signaux V4 gratuits par `art_id` LEGIARTI :
+      - alertes objectives du compilateur (`data/linter_faults.csv`)
+      - scores de flou rédactionnel (`db/legi_axioms_report.json`)
+    pour injection dans le prompt V3.5 dès la Passe 1 (coût 0 $).
+    """
+    alerts_by_art: dict[str, list[str]] = {}
+    amb_by_art: dict[str, int] = {}
+
+    faults_csv = PROJECT_ROOT / "data" / "linter_faults.csv"
+    if faults_csv.exists():
+        try:
+            with faults_csv.open(encoding="utf-8", newline="") as f:
+                for r in csv.DictReader(f):
+                    aid = (r.get("src_id") or "").strip()
+                    if not aid:
+                        continue
+                    lbl = f"{r.get('kind', '')}: {(r.get('title') or '')[:90]}"
+                    alerts_by_art.setdefault(aid, []).append(lbl)
+        except Exception:
+            pass
+
+    axioms_json = PROJECT_ROOT / "db" / "legi_axioms_report.json"
+    if axioms_json.exists():
+        try:
+            ax = json.loads(axioms_json.read_text(encoding="utf-8"))
+            axe1 = ax.get("axe1") or {}
+            for bucket in ("litigation_factories", "interpretation_bombs"):
+                for item in axe1.get(bucket, []):
+                    aid = item.get("art_id") or ""
+                    sc = int(item.get("score") or 0)
+                    if aid and sc > amb_by_art.get(aid, 0):
+                        amb_by_art[aid] = sc
+        except Exception:
+            pass
+
+    return alerts_by_art, amb_by_art
+
+
 def prepare_items_for_slugs(
     slugs: list[str],
     *,
@@ -133,6 +173,7 @@ def prepare_items_for_slugs(
     db.init_db(db_path)
     done_ids = db.classified_section_ids(pass_num=pass_num, db_path=db_path) if skip_already_done else set()
     empirical_map, empirical_available = _load_empirical_signals(db_path=db_path) if extracted_root is None else ({}, False)
+    v4_alerts_by_art, v4_amb_by_art = _load_v4_article_signals() if extracted_root is None else ({}, {})
     items: list[tuple[BatchItem, int, str]] = []
     empty_shells = 0
 
@@ -177,6 +218,14 @@ def prepare_items_for_slugs(
                 extracted_root=extracted_root,
             )
             emp = empirical_map.get(sid, {})
+            sec_alerts: list[str] = []
+            sec_amb_max = 0
+            for a in sec.articles:
+                aid = getattr(a, "id", "") or getattr(a, "art_id", "")
+                if aid in v4_alerts_by_art:
+                    sec_alerts.extend(v4_alerts_by_art[aid])
+                if aid in v4_amb_by_art and v4_amb_by_art[aid] > sec_amb_max:
+                    sec_amb_max = v4_amb_by_art[aid]
             user_prompt = build_user_prompt(
                 code_titre=cfg["titre"],
                 breadcrumb=row["path"],
@@ -193,6 +242,8 @@ def prepare_items_for_slugs(
                 juri_judiciaire_count=int(emp.get("juri_judiciaire_count", 0)),
                 juri_constit_count=int(emp.get("juri_constit_count", 0)),
                 empirical_known=empirical_available,
+                linter_alerts=sec_alerts[:5] if sec_alerts else None,
+                ambiguity_score_max=sec_amb_max,
             )
             est_in_tok = estimate_tokens(user_prompt)
 
@@ -503,16 +554,21 @@ def collect_batches(
             })
             continue
 
-        # Récupère le pass_num du run parent
+        # Récupère le pass_num du run parent + base législative des sections pour garde-fou anti-décret captif
         with db.connect(db_path) as c:
             run_row = c.execute("SELECT pass_num FROM runs WHERE run_id=?", (b["run_id"],)).fetchone()
             pass_num = int(run_row["pass_num"]) if run_row else 1
+            base_l_map = {
+                r["section_id"]: bool(json.loads(r["base_legislative_json"] or "[]"))
+                for r in c.execute("SELECT section_id, base_legislative_json FROM sections").fetchall()
+            }
 
         results = provider.collect_batch_results(b["external_batch_id"])
         ingested_ok = 0
         total_cost = 0.0
         for resp in results:
-            valid, norm, verr = validate_classification(resp.parsed) if resp.ok else (False, None, resp.error)
+            has_bl = base_l_map.get(resp.custom_id, False)
+            valid, norm, verr = validate_classification(resp.parsed, has_base_legislative=has_bl) if resp.ok else (False, None, resp.error)
             total_cost += resp.cost_usd
             if valid:
                 ingested_ok += 1
@@ -700,7 +756,10 @@ def submit_pass2_escalation(
         batch_items = [c[0] for c in chunk]
         chunk_est = sum(_estimate_item_cost(spec, c[1], is_batch=True) for c in chunk)
         display = f"legi_milei_v2_pass2_run{run_id}_part{chunk_idx // MAX_BATCH_CHUNK + 1}"
-        info = provider.submit_batch(batch_items, display_name=display)
+        if spec.provider == "claude":
+            info = provider.submit_batch(batch_items, display_name=display, effort="medium")
+        else:
+            info = provider.submit_batch(batch_items, display_name=display)
         db.register_batch(
             run_id=run_id,
             external_batch_id=info.external_batch_id,

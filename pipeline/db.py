@@ -142,6 +142,14 @@ def init_db(db_path: Path = DB_PATH) -> None:
         ):
             if col not in cols:
                 c.execute(f"ALTER TABLE sections ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+        # Migration douce v3.5 : impact économique, public impacté et proposition concrète
+        cls_cols = {r["name"] for r in c.execute("PRAGMA table_info(classifications)").fetchall()}
+        if "score_impact_economique" not in cls_cols:
+            c.execute("ALTER TABLE classifications ADD COLUMN score_impact_economique INTEGER")
+        if "public_impacte" not in cls_cols:
+            c.execute("ALTER TABLE classifications ADD COLUMN public_impacte TEXT")
+        if "proposition_concrete" not in cls_cols:
+            c.execute("ALTER TABLE classifications ADD COLUMN proposition_concrete TEXT")
 
 
 def create_run(
@@ -351,10 +359,11 @@ def insert_classification(
             "INSERT OR REPLACE INTO classifications("
             "run_id, section_id, pass_num, provider, model_used, categorie, confiance, "
             "action_recommandee, vehicule_juridique, score_ordre_public, score_bureaucratie, "
-            "score_substituabilite, drapeaux_json, articles_cles_json, alternative, justification, "
+            "score_substituabilite, score_impact_economique, public_impacte, proposition_concrete, "
+            "drapeaux_json, articles_cles_json, alternative, justification, "
             "raw_response, json_ok, tokens_in, tokens_out, cache_read_tokens, cache_write_tokens, "
             "cost_usd, latency_s, error, timestamp, prompt_hash) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 run_id,
                 section_id,
@@ -368,6 +377,9 @@ def insert_classification(
                 scores.get("necessite_ordre_public") if p else None,
                 scores.get("fardeau_bureaucratique") if p else None,
                 scores.get("substituabilite") if p else None,
+                scores.get("impact_economique") if p else None,
+                p.get("public_impacte") if p else None,
+                p.get("proposition_concrete") if p else None,
                 json.dumps(p.get("drapeaux", []), ensure_ascii=False) if p else None,
                 json.dumps(p.get("articles_cles", []), ensure_ascii=False) if p else None,
                 p.get("alternative") if p else None,

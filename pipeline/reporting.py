@@ -95,6 +95,9 @@ def build_html_dashboard(
             "s_op": r["score_ordre_public"],
             "s_bu": r["score_bureaucratie"],
             "s_su": r["score_substituabilite"],
+            "s_imp": r.get("score_impact_economique"),
+            "pub": r.get("public_impacte") or "",
+            "prop": r.get("proposition_concrete") or "",
             "flags": json.loads(r["drapeaux_json"] or "[]"),
             "keys": json.loads(r["articles_cles_json"] or "[]"),
             "base_l": json.loads(r.get("base_legislative_json") or "[]"),
@@ -193,6 +196,7 @@ def build_html_dashboard(
     <select id="fAct">
       <option value="">Toutes actions</option>
       <option value="ABROGER">Abroger</option>
+      <option value="RENDRE_SUPPLETIF">Rendre supplétif (accord / contrat)</option>
       <option value="FUSIONNER_DROIT_COMMUN">Fusionner droit commun</option>
       <option value="DECLASSER_REGLEMENTAIRE">Déclasser réglementaire</option>
       <option value="SIMPLIFIER_REDACTION">Simplifier rédaction</option>
@@ -280,8 +284,9 @@ function render() {{
       </div>
       <div class="meta"><b>${{esc(r.code)}}</b> · ${{esc(r.path)}} · <code>${{esc(r.id)}}</code> · ${{r.arts}} art. (${{esc(r.nat)}})</div>
       <div class="just">${{esc(r.just)}}</div>
+      ${{r.prop ? `<div style="margin:6px 0;padding:7px 10px;background:#fff7ed;border-left:3px solid #ea580c;border-radius:4px;font-size:13px"><b>Proposition concrète :</b> ${{esc(r.prop)}}</div>` : ''}}
       <div class="scores">
-        <b>Scores (1-5) :</b> Ordre public=${{r.s_op}} · Bureaucratie=${{r.s_bu}} · Substituabilité=${{r.s_su}}
+        <b>Scores (1-5) :</b> Ordre public=${{r.s_op}} · Bureaucratie=${{r.s_bu}} · Substituabilité=${{r.s_su}}${{r.s_imp ? ' · <b>Impact éco=' + r.s_imp + '</b>' : ''}}${{r.pub ? ' · <b>Public :</b> ' + esc(r.pub) : ''}}
         · <b>Alternative :</b> ${{esc(r.alt)}}
         ${{r.keys.length ? ' · <b>Articles clés :</b> ' + r.keys.map(esc).join(', ') : ''}}
         ${{r.base_l.length ? ' · <b>Base législative L. liée :</b> ' + r.base_l.slice(0, 6).map(esc).join(', ') : ''}}

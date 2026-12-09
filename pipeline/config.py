@@ -12,8 +12,8 @@ DB_PATH = PROJECT_ROOT / "db" / "legi_milei_v2.sqlite"
 BATCHES_DIR = PROJECT_ROOT / "batches"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 
-GRID_VERSION = "milei-v3.2"
-PROMPT_VERSION = "v3.2"
+GRID_VERSION = "milei-v3.5"
+PROMPT_VERSION = "v3.5"
 
 
 @dataclass(frozen=True)

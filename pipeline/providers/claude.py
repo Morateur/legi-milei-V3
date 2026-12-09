@@ -178,6 +178,7 @@ class ClaudeProvider(BaseProvider):
         display_name: str,
         temperature: float | None = None,
         max_tokens: int = 1200,
+        effort: str | None = "low",
     ) -> BatchJobInfo:
         if not items:
             raise ValueError("Impossible de soumettre un batch vide.")
@@ -185,7 +186,7 @@ class ClaudeProvider(BaseProvider):
             {
                 "custom_id": it.custom_id,
                 "params": self.build_message_params(
-                    it, temperature=temperature, max_tokens=max_tokens, use_structured_output=True
+                    it, temperature=temperature, max_tokens=max_tokens, effort=effort, use_structured_output=True
                 ),
             }
             for it in items
