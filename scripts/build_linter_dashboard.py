@@ -835,6 +835,7 @@ def build_linter_dashboard(
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <a class="nav-btn" style="background:#064e3b;border-color:#10b981;color:#d1fae5" href="proofs.html">📐 Contradictions &amp; vides (Apolitique)</a>
     <a class="nav-btn" style="background:#064e3b;border-color:#10b981;color:#d1fae5" href="axioms.html">⚖️ Flou &amp; contentieux (Apolitique)</a>
+    <a class="nav-btn" style="background:#064e3b;border-color:#10b981;color:#d1fae5" href="ig2.html">🏛️ IG 2.0 &amp; RegData (Apolitique)</a>
     <a class="nav-btn" style="background:#7c2d12;border-color:#ea580c;color:#fed7aa" href="index.html">✂️ Simplification libérale (Propositions)</a>
   </div>
 </header>

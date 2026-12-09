@@ -1,0 +1,566 @@
+{
+  "generated_at": "2026-12-09 16:20:56",
+  "elapsed_s": 99.83,
+  "codes_scanned": 68,
+  "articles_scanned": 159113,
+  "words_total": 20108078,
+  "deontic_totals": {
+    "must": 27614,
+    "must_not": 10428,
+    "prior_auth": 2225,
+    "restrictions_total": 40267,
+    "may": 72571,
+    "suppletive": 1028,
+    "restrictions_per_1000_words": 2.0,
+    "restrictiveness_pct": 35.7,
+    "private_burden_pct": 39.6,
+    "explicit_sanction_rate_pct": 30.1
+  },
+  "constitutive_instances_total": 160,
+  "constitutive_by_family": {
+    "Commission": 46,
+    "Conseil / Haut conseil": 40,
+    "Comité": 39,
+    "Fonds public": 16,
+    "Établissement / Office / Institut": 8,
+    "Observatoire / Conférence": 7,
+    "Autorité / Agence": 3,
+    "Délégation / Médiateur / Autre": 1
+  },
+  "multi_code_instantiated_entities": 2,
+  "parliament_reports_no_sanction_total": 46,
+  "strategies_plans_no_sanction_total": 17,
+  "top_codes_by_restrictions": [
+    {
+      "code_slug": "code_sante_publique",
+      "code_label": "Code de la santé publique",
+      "articles": 13551,
+      "restrictions_total": 3757,
+      "prior_auth": 187,
+      "restrictions_per_1000_words": 2.11,
+      "restrictiveness_pct": 36.9,
+      "private_burden_pct": 27.8,
+      "suppletive": 29,
+      "constitutive_instances": 7
+    },
+    {
+      "code_slug": "code_rural",
+      "code_label": "Code rural et de la pêche maritime",
+      "articles": 9736,
+      "restrictions_total": 3089,
+      "prior_auth": 85,
+      "restrictions_per_1000_words": 2.51,
+      "restrictiveness_pct": 38.8,
+      "private_burden_pct": 51.5,
+      "suppletive": 63,
+      "constitutive_instances": 12
+    },
+    {
+      "code_slug": "code_transports",
+      "code_label": "Code des transports",
+      "articles": 9178,
+      "restrictions_total": 2432,
+      "prior_auth": 129,
+      "restrictions_per_1000_words": 2.32,
+      "restrictiveness_pct": 40.5,
+      "private_burden_pct": 41.9,
+      "suppletive": 73,
+      "constitutive_instances": 8
+    },
+    {
+      "code_slug": "code_environnement",
+      "code_label": "Code de l'environnement",
+      "articles": 7232,
+      "restrictions_total": 2373,
+      "prior_auth": 360,
+      "restrictions_per_1000_words": 2.17,
+      "restrictiveness_pct": 38.5,
+      "private_burden_pct": 44.3,
+      "suppletive": 35,
+      "constitutive_instances": 14
+    },
+    {
+      "code_slug": "code_construction",
+      "code_label": "Code de la construction et de l'habitation",
+      "articles": 4056,
+      "restrictions_total": 1964,
+      "prior_auth": 101,
+      "restrictions_per_1000_words": 2.65,
+      "restrictiveness_pct": 43.3,
+      "private_burden_pct": 57.8,
+      "suppletive": 37,
+      "constitutive_instances": 7
+    },
+    {
+      "code_slug": "code_commerce",
+      "code_label": "Code de commerce",
+      "articles": 7245,
+      "restrictions_total": 1883,
+      "prior_auth": 91,
+      "restrictions_per_1000_words": 1.91,
+      "restrictiveness_pct": 34.1,
+      "private_burden_pct": 53.7,
+      "suppletive": 70,
+      "constitutive_instances": 5
+    },
+    {
+      "code_slug": "code_secu_sociale",
+      "code_label": "Code de la sécurité sociale",
+      "articles": 7338,
+      "restrictions_total": 1713,
+      "prior_auth": 19,
+      "restrictions_per_1000_words": 1.47,
+      "restrictiveness_pct": 34.5,
+      "private_burden_pct": 38.8,
+      "suppletive": 30,
+      "constitutive_instances": 8
+    },
+    {
+      "code_slug": "code_monetaire",
+      "code_label": "Code monétaire et financier",
+      "articles": 5171,
+      "restrictions_total": 1415,
+      "prior_auth": 58,
+      "restrictions_per_1000_words": 1.56,
+      "restrictiveness_pct": 31.4,
+      "private_burden_pct": 60.2,
+      "suppletive": 22,
+      "constitutive_instances": 2
+    },
+    {
+      "code_slug": "code_travail",
+      "code_label": "Code du travail",
+      "articles": 11479,
+      "restrictions_total": 1241,
+      "prior_auth": 85,
+      "restrictions_per_1000_words": 1.2,
+      "restrictiveness_pct": 24.7,
+      "private_burden_pct": 59.3,
+      "suppletive": 183,
+      "constitutive_instances": 10
+    },
+    {
+      "code_slug": "code_cgct",
+      "code_label": "Code général des collectivités territoriales",
+      "articles": 6547,
+      "restrictions_total": 1179,
+      "prior_auth": 20,
+      "restrictions_per_1000_words": 1.39,
+      "restrictiveness_pct": 26.5,
+      "private_burden_pct": 26.7,
+      "suppletive": 88,
+      "constitutive_instances": 17
+    },
+    {
+      "code_slug": "code_assurances",
+      "code_label": "Code des assurances",
+      "articles": 2370,
+      "restrictions_total": 1046,
+      "prior_auth": 17,
+      "restrictions_per_1000_words": 2.52,
+      "restrictiveness_pct": 45.1,
+      "private_burden_pct": 77.9,
+      "suppletive": 18,
+      "constitutive_instances": 5
+    },
+    {
+      "code_slug": "code_action_sociale",
+      "code_label": "Code de l'action sociale et des familles",
+      "articles": 3660,
+      "restrictions_total": 1000,
+      "prior_auth": 34,
+      "restrictions_per_1000_words": 1.64,
+      "restrictiveness_pct": 32.4,
+      "private_burden_pct": 26.7,
+      "suppletive": 11,
+      "constitutive_instances": 7
+    },
+    {
+      "code_slug": "code_impots",
+      "code_label": "Code général des impôts",
+      "articles": 2030,
+      "restrictions_total": 933,
+      "prior_auth": 39,
+      "restrictions_per_1000_words": 1.52,
+      "restrictiveness_pct": 49.1,
+      "private_burden_pct": 78.1,
+      "suppletive": 1,
+      "constitutive_instances": 4
+    },
+    {
+      "code_slug": "code_urbanisme",
+      "code_label": "Code de l'urbanisme",
+      "articles": 2450,
+      "restrictions_total": 919,
+      "prior_auth": 312,
+      "restrictions_per_1000_words": 3.28,
+      "restrictiveness_pct": 44.6,
+      "private_burden_pct": 22.5,
+      "suppletive": 34,
+      "constitutive_instances": 2
+    },
+    {
+      "code_slug": "code_securite_interieure",
+      "code_label": "Code de la sécurité intérieure",
+      "articles": 2888,
+      "restrictions_total": 915,
+      "prior_auth": 104,
+      "restrictions_per_1000_words": 2.22,
+      "restrictiveness_pct": 36.1,
+      "private_burden_pct": 33.2,
+      "suppletive": 7,
+      "constitutive_instances": 4
+    },
+    {
+      "code_slug": "code_education",
+      "code_label": "Code de l'éducation",
+      "articles": 5017,
+      "restrictions_total": 821,
+      "prior_auth": 8,
+      "restrictions_per_1000_words": 1.28,
+      "restrictiveness_pct": 23.4,
+      "private_burden_pct": 22.9,
+      "suppletive": 17,
+      "constitutive_instances": 12
+    },
+    {
+      "code_slug": "code_route",
+      "code_label": "Code de la route",
+      "articles": 1141,
+      "restrictions_total": 816,
+      "prior_auth": 25,
+      "restrictions_per_1000_words": 4.46,
+      "restrictiveness_pct": 50.8,
+      "private_burden_pct": 30.6,
+      "suppletive": 0,
+      "constitutive_instances": 1
+    },
+    {
+      "code_slug": "code_sport",
+      "code_label": "Code du sport",
+      "articles": 1905,
+      "restrictions_total": 799,
+      "prior_auth": 28,
+      "restrictions_per_1000_words": 2.68,
+      "restrictiveness_pct": 43.1,
+      "private_burden_pct": 31.7,
+      "suppletive": 3,
+      "constitutive_instances": 3
+    },
+    {
+      "code_slug": "code_civil",
+      "code_label": "Code civil",
+      "articles": 2897,
+      "restrictions_total": 794,
+      "prior_auth": 8,
+      "restrictions_per_1000_words": 4.4,
+      "restrictiveness_pct": 36.3,
+      "private_burden_pct": 19.7,
+      "suppletive": 60,
+      "constitutive_instances": 0
+    },
+    {
+      "code_slug": "code_defense",
+      "code_label": "Code de la défense",
+      "articles": 3420,
+      "restrictions_total": 745,
+      "prior_auth": 123,
+      "restrictions_per_1000_words": 2.06,
+      "restrictiveness_pct": 31.8,
+      "private_burden_pct": 28.1,
+      "suppletive": 1,
+      "constitutive_instances": 3
+    }
+  ],
+  "top_codes_by_density": [
+    {
+      "code_slug": "code_proc_civ",
+      "code_label": "Code de procédure civile",
+      "articles": 2027,
+      "restrictions_per_1000_words": 4.62,
+      "restrictiveness_pct": 38.7,
+      "private_burden_pct": 3.0
+    },
+    {
+      "code_slug": "code_route",
+      "code_label": "Code de la route",
+      "articles": 1141,
+      "restrictions_per_1000_words": 4.46,
+      "restrictiveness_pct": 50.8,
+      "private_burden_pct": 30.6
+    },
+    {
+      "code_slug": "code_civil",
+      "code_label": "Code civil",
+      "articles": 2897,
+      "restrictions_per_1000_words": 4.4,
+      "restrictiveness_pct": 36.3,
+      "private_burden_pct": 19.7
+    },
+    {
+      "code_slug": "code_proc_civ_exec",
+      "code_label": "Code des procédures civiles d'exécution",
+      "articles": 754,
+      "restrictions_per_1000_words": 4.2,
+      "restrictiveness_pct": 42.3,
+      "private_burden_pct": 11.7
+    },
+    {
+      "code_slug": "cgi_annexe_4",
+      "code_label": "Code général des impôts, annexe IV",
+      "articles": 477,
+      "restrictions_per_1000_words": 4.06,
+      "restrictiveness_pct": 75.6,
+      "private_burden_pct": 44.7
+    },
+    {
+      "code_slug": "code_justice_militaire",
+      "code_label": "Code de justice militaire (nouveau)",
+      "articles": 634,
+      "restrictions_per_1000_words": 3.55,
+      "restrictiveness_pct": 37.2,
+      "private_burden_pct": 2.5
+    },
+    {
+      "code_slug": "code_urbanisme",
+      "code_label": "Code de l'urbanisme",
+      "articles": 2450,
+      "restrictions_per_1000_words": 3.28,
+      "restrictiveness_pct": 44.6,
+      "private_burden_pct": 22.5
+    },
+    {
+      "code_slug": "code_legion_honneur",
+      "code_label": "Code de la légion d'honneur et de la médaille militaire",
+      "articles": 230,
+      "restrictions_per_1000_words": 3.25,
+      "restrictiveness_pct": 38.8,
+      "private_burden_pct": 0.0
+    },
+    {
+      "code_slug": "cgi_annexe_3",
+      "code_label": "Code général des impôts, annexe III",
+      "articles": 1114,
+      "restrictions_per_1000_words": 3.11,
+      "restrictiveness_pct": 74.7,
+      "private_burden_pct": 72.0
+    },
+    {
+      "code_slug": "code_expropriation",
+      "code_label": "Code de l'expropriation pour cause d'utilité publique",
+      "articles": 372,
+      "restrictions_per_1000_words": 3.08,
+      "restrictiveness_pct": 46.4,
+      "private_burden_pct": 34.4
+    },
+    {
+      "code_slug": "code_tourisme",
+      "code_label": "Code du tourisme",
+      "articles": 641,
+      "restrictions_per_1000_words": 3.03,
+      "restrictiveness_pct": 45.9,
+      "private_burden_pct": 51.1
+    },
+    {
+      "code_slug": "cgi_annexe_2",
+      "code_label": "Code général des impôts, annexe II",
+      "articles": 669,
+      "restrictions_per_1000_words": 2.96,
+      "restrictiveness_pct": 62.2,
+      "private_burden_pct": 60.2
+    },
+    {
+      "code_slug": "code_electoral",
+      "code_label": "Code électoral",
+      "articles": 1213,
+      "restrictions_per_1000_words": 2.91,
+      "restrictiveness_pct": 53.0,
+      "private_burden_pct": 8.3
+    },
+    {
+      "code_slug": "livre_proc_fiscales",
+      "code_label": "Livre des procédures fiscales",
+      "articles": 815,
+      "restrictions_per_1000_words": 2.69,
+      "restrictiveness_pct": 36.0,
+      "private_burden_pct": 52.5
+    },
+    {
+      "code_slug": "code_sport",
+      "code_label": "Code du sport",
+      "articles": 1905,
+      "restrictions_per_1000_words": 2.68,
+      "restrictiveness_pct": 43.1,
+      "private_burden_pct": 31.7
+    }
+  ],
+  "top_codes_by_constitutive": [
+    {
+      "code_slug": "code_cgct",
+      "code_label": "Code général des collectivités territoriales",
+      "constitutive_instances": 17,
+      "parliament_reports": 4,
+      "strategies_plans": 2
+    },
+    {
+      "code_slug": "code_environnement",
+      "code_label": "Code de l'environnement",
+      "constitutive_instances": 14,
+      "parliament_reports": 1,
+      "strategies_plans": 5
+    },
+    {
+      "code_slug": "code_rural",
+      "code_label": "Code rural et de la pêche maritime",
+      "constitutive_instances": 12,
+      "parliament_reports": 3,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_education",
+      "code_label": "Code de l'éducation",
+      "constitutive_instances": 12,
+      "parliament_reports": 3,
+      "strategies_plans": 1
+    },
+    {
+      "code_slug": "code_travail",
+      "code_label": "Code du travail",
+      "constitutive_instances": 10,
+      "parliament_reports": 2,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_transports",
+      "code_label": "Code des transports",
+      "constitutive_instances": 8,
+      "parliament_reports": 0,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_secu_sociale",
+      "code_label": "Code de la sécurité sociale",
+      "constitutive_instances": 8,
+      "parliament_reports": 3,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_sante_publique",
+      "code_label": "Code de la santé publique",
+      "constitutive_instances": 7,
+      "parliament_reports": 4,
+      "strategies_plans": 1
+    },
+    {
+      "code_slug": "code_construction",
+      "code_label": "Code de la construction et de l'habitation",
+      "constitutive_instances": 7,
+      "parliament_reports": 2,
+      "strategies_plans": 2
+    },
+    {
+      "code_slug": "code_action_sociale",
+      "code_label": "Code de l'action sociale et des familles",
+      "constitutive_instances": 7,
+      "parliament_reports": 5,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_fonction_publique",
+      "code_label": "Code général de la fonction publique",
+      "constitutive_instances": 7,
+      "parliament_reports": 1,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_commerce",
+      "code_label": "Code de commerce",
+      "constitutive_instances": 5,
+      "parliament_reports": 0,
+      "strategies_plans": 1
+    },
+    {
+      "code_slug": "code_assurances",
+      "code_label": "Code des assurances",
+      "constitutive_instances": 5,
+      "parliament_reports": 0,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_impots",
+      "code_label": "Code général des impôts",
+      "constitutive_instances": 4,
+      "parliament_reports": 0,
+      "strategies_plans": 0
+    },
+    {
+      "code_slug": "code_securite_interieure",
+      "code_label": "Code de la sécurité intérieure",
+      "constitutive_instances": 4,
+      "parliament_reports": 2,
+      "strategies_plans": 0
+    }
+  ],
+  "top_codes_by_suppletive": [
+    {
+      "code_slug": "code_travail",
+      "code_label": "Code du travail",
+      "suppletive": 183,
+      "articles": 11479
+    },
+    {
+      "code_slug": "code_cgct",
+      "code_label": "Code général des collectivités territoriales",
+      "suppletive": 88,
+      "articles": 6547
+    },
+    {
+      "code_slug": "code_transports",
+      "code_label": "Code des transports",
+      "suppletive": 73,
+      "articles": 9178
+    },
+    {
+      "code_slug": "code_commerce",
+      "code_label": "Code de commerce",
+      "suppletive": 70,
+      "articles": 7245
+    },
+    {
+      "code_slug": "code_propriete_intel",
+      "code_label": "Code de la propriété intellectuelle",
+      "suppletive": 69,
+      "articles": 1891
+    },
+    {
+      "code_slug": "code_rural",
+      "code_label": "Code rural et de la pêche maritime",
+      "suppletive": 63,
+      "articles": 9736
+    },
+    {
+      "code_slug": "code_civil",
+      "code_label": "Code civil",
+      "suppletive": 60,
+      "articles": 2897
+    },
+    {
+      "code_slug": "code_construction",
+      "code_label": "Code de la construction et de l'habitation",
+      "suppletive": 37,
+      "articles": 4056
+    },
+    {
+      "code_slug": "code_environnement",
+      "code_label": "Code de l'environnement",
+      "suppletive": 35,
+      "articles": 7232
+    },
+    {
+      "code_slug": "code_urbanisme",
+      "code_label": "Code de l'urbanisme",
+      "suppletive": 34,
+      "articles": 2450
+    }
+  ]
+}

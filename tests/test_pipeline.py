@@ -814,6 +814,41 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertEqual(merged[0]["ambiguity_score_max"], 22)
         self.assertEqual(merged[1]["section_id"], "S3")
 
+    def test_ig2_regdata_deontic_and_constitutive(self):
+        from scripts import audit_ig2_regdata
+
+        sample_articles = [
+            {
+                "code_slug": "code_commerce",
+                "art_id": "LEGIARTI1",
+                "num": "L100-1",
+                "text": (
+                    "L'employeur doit respecter les normes et est soumis à autorisation préalable. "
+                    "Il est interdit de vendre sans agrément. Sauf convention contraire, la société peut déroger."
+                ),
+            },
+            {
+                "code_slug": "code_environnement",
+                "art_id": "LEGIARTI2",
+                "num": "L200-1",
+                "text": (
+                    "Il est institué, auprès du ministre chargé de l'environnement, une Commission nationale "
+                    "de la transition écologique chargée d'émettre des avis. Le Gouvernement remet chaque année "
+                    "au Parlement un rapport sur l'application du présent titre."
+                ),
+            },
+        ]
+        rep = audit_ig2_regdata.analyze_articles(sample_articles)
+        dt = rep["summary"]["deontic_totals"]
+        self.assertGreaterEqual(dt["must"], 1)
+        self.assertGreaterEqual(dt["must_not"], 1)
+        self.assertGreaterEqual(dt["prior_auth"], 1)
+        self.assertGreaterEqual(dt["may"], 1)
+        self.assertEqual(dt["suppletive"], 1)
+        self.assertEqual(rep["summary"]["constitutive_instances_total"], 1)
+        self.assertIn("Commission nationale de la transition", rep["constitutive_entities"][0]["entity_name"])
+        self.assertEqual(rep["summary"]["parliament_reports_no_sanction_total"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
