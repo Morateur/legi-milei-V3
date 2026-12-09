@@ -1,0 +1,233 @@
+{
+  "generated_at": "2026-12-09 15:09:24",
+  "elapsed_s": 969.0,
+  "tnc_xml_scanned": 959412,
+  "tnc_vigueur_articles": 525442,
+  "tnc_vigueur_substantive": 513009,
+  "tnc_distinct_texts": 118531,
+  "tnc_articles_by_nature": {
+    "ARRETE": 312096,
+    "DECRET": 175782,
+    "LOI": 27447,
+    "ORDONNANCE": 8781,
+    "LOI_ORGANIQUE": 370,
+    "ACCORD_FONCTION_PUBLIQUE": 349,
+    "DECRET_LOI": 189,
+    "DELIBERATION": 125,
+    "CONSTITUTION": 119,
+    "DECISION": 103,
+    "AUTRE": 37,
+    "AVIS": 25
+  },
+  "active_tnc_citations_to_69_codes": 107705,
+  "top_codes_cited_by_tnc": [
+    [
+      "code_secu_sociale",
+      12124
+    ],
+    [
+      "code_travail",
+      8904
+    ],
+    [
+      "code_sante_publique",
+      8602
+    ],
+    [
+      "code_education",
+      8272
+    ],
+    [
+      "code_environnement",
+      7842
+    ],
+    [
+      "code_rural",
+      5966
+    ],
+    [
+      "code_impots",
+      4957
+    ],
+    [
+      "code_fonction_publique",
+      4550
+    ],
+    [
+      "code_transports",
+      3565
+    ],
+    [
+      "code_construction",
+      3443
+    ],
+    [
+      "code_monetaire",
+      3340
+    ],
+    [
+      "code_action_sociale",
+      2733
+    ],
+    [
+      "code_commerce",
+      2629
+    ],
+    [
+      "code_defense",
+      2542
+    ],
+    [
+      "code_cgct",
+      2531
+    ]
+  ],
+  "dangling_tnc_to_code_total": 11611,
+  "dangling_tnc_to_code_by_nature": {
+    "ARRETE": 5973,
+    "DECRET": 3643,
+    "LOI": 1656,
+    "ORDONNANCE": 326,
+    "DECISION": 5,
+    "DECRET_LOI": 4,
+    "LOI_ORGANIQUE": 3,
+    "AVIS": 1
+  },
+  "top_target_codes_broken_in_tnc": [
+    [
+      "code_travail",
+      2437
+    ],
+    [
+      "code_secu_sociale",
+      1582
+    ],
+    [
+      "code_sante_publique",
+      1161
+    ],
+    [
+      "code_impots",
+      958
+    ],
+    [
+      "code_education",
+      843
+    ],
+    [
+      "code_rural",
+      773
+    ],
+    [
+      "code_construction",
+      647
+    ],
+    [
+      "code_aviation_civile",
+      517
+    ],
+    [
+      "code_electoral",
+      492
+    ],
+    [
+      "code_environnement",
+      249
+    ],
+    [
+      "code_cgct",
+      182
+    ],
+    [
+      "code_action_sociale",
+      180
+    ],
+    [
+      "code_commerce",
+      157
+    ],
+    [
+      "code_pensions_mil_inv",
+      147
+    ],
+    [
+      "code_urbanisme",
+      126
+    ]
+  ],
+  "defunct_institutions_total": 1359,
+  "defunct_institutions_by_nature": {
+    "ARRETE": 754,
+    "DECRET": 429,
+    "LOI": 153,
+    "ORDONNANCE": 20,
+    "LOI_ORGANIQUE": 2,
+    "CONSTITUTION": 1
+  },
+  "top_defunct_institutions": [
+    [
+      "CEE",
+      252
+    ],
+    [
+      "TGI",
+      222
+    ],
+    [
+      "RSI",
+      141
+    ],
+    [
+      "ONCFS",
+      127
+    ],
+    [
+      "CSA",
+      126
+    ],
+    [
+      "DDASS",
+      97
+    ],
+    [
+      "TI",
+      93
+    ],
+    [
+      "DIRECCTE",
+      80
+    ],
+    [
+      "ANPE",
+      67
+    ],
+    [
+      "COB",
+      56
+    ],
+    [
+      "ASSEDIC",
+      37
+    ],
+    [
+      "DRIRE",
+      36
+    ],
+    [
+      "POLE_EMPLOI",
+      25
+    ]
+  ],
+  "francs_total": 944,
+  "francs_by_nature": {
+    "ARRETE": 633,
+    "LOI": 184,
+    "DECRET": 114,
+    "ORDONNANCE": 12,
+    "DECRET_LOI": 1
+  },
+  "francs_permanent_loi_ord_decret": 204,
+  "francs_annual_budget_loi": 106,
+  "dup_words_loi_ord_decret": 122,
+  "unbalanced_guill_loi_ord_decret": 4
+}

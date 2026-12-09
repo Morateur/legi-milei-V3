@@ -26,6 +26,8 @@ LOGIC_REPORT = PROJECT_ROOT / "db" / "legi_logic_audit.json"
 ADVANCED_REPORT = PROJECT_ROOT / "db" / "legi_advanced_audit.json"
 BAROMETRE_REPORT = PROJECT_ROOT / "db" / "barometre_missing_decrees.json"
 MISSING_DEC_REPORT = PROJECT_ROOT / "db" / "legi_missing_decrees.json"
+TNC_REPORT = PROJECT_ROOT / "db" / "legi_tnc_audit.json"
+KALI_REPORT = PROJECT_ROOT / "db" / "kali_audit.json"
 OUT_HTML = PROJECT_ROOT / "docs" / "linter.html"
 OUT_SUMMARY = PROJECT_ROOT / "data" / "linter_summary.json"
 OUT_CSV = PROJECT_ROOT / "data" / "linter_faults.csv"
@@ -39,6 +41,8 @@ FAMILY_LABELS = {
     "wording": "Coquilles mécaniques (mots doublés / « »)",
     "upcoming": "Audit préventif (VIGUEUR_DIFF / ABROGE_DIFF)",
     "missing_decree": "Décrets manquants & lois gelées (Baromètre AN × LEGI)",
+    "tnc": "Textes non codifiés en vigueur (Lois, ordonnances & décrets hors codes)",
+    "kali": "Conventions collectives nationales (KALI / IDCC étendues)",
 }
 
 
@@ -54,6 +58,8 @@ def build_linter_dashboard(
     advanced_path: Path = ADVANCED_REPORT,
     barometre_path: Path = BAROMETRE_REPORT,
     missing_dec_path: Path = MISSING_DEC_REPORT,
+    tnc_path: Path = TNC_REPORT,
+    kali_path: Path = KALI_REPORT,
     out_html: Path = OUT_HTML,
     out_summary: Path = OUT_SUMMARY,
     out_csv: Path = OUT_CSV,
@@ -63,6 +69,8 @@ def build_linter_dashboard(
     adv_data: dict = json.loads(advanced_path.read_text(encoding="utf-8")) if advanced_path.exists() else {}
     baro_data: dict = json.loads(barometre_path.read_text(encoding="utf-8")) if barometre_path.exists() else {}
     frozen_data: dict = (json.loads(missing_dec_path.read_text(encoding="utf-8")).get("piste1_frozen_2222") or {}) if missing_dec_path.exists() else {}
+    tnc_data: dict = json.loads(tnc_path.read_text(encoding="utf-8")) if tnc_path.exists() else {}
+    kali_data: dict = json.loads(kali_path.read_text(encoding="utf-8")) if kali_path.exists() else {}
     blame_lookup: dict = (adv_data.get("module3_git_blame") or {}).get("blame_lookup", {})
 
     # 1. Famille `logic` (Étage 2 — certifié par contre-expertise Claude Opus 5.5)
@@ -492,6 +500,105 @@ def build_linter_dashboard(
                 "badge": f"Loi gelée 2222 · ({oy})",
             })
 
+    # 8. Famille `tnc` : Textes non codifiés en vigueur (Lois, ordonnances & décrets hors codes — DILA LEGI TNC)
+    if tnc_data:
+        tnc_dangling = tnc_data.get("dangling_to_code_loi_ord_decret", [])
+        # Prioriser toutes les LOI / LOI_ORGANIQUE / ORDONNANCE + top récents DECRET (plafond 1 200 pour garder le HTML fluide)
+        for x in tnc_dangling[:1200]:
+            nat = x.get("tnc_nature", "TEXTE")
+            dt = (x.get("tnc_date") or "")[:10]
+            titre = x.get("tnc_titre") or f"{nat} {x.get('tnc_num', '')}"
+            records.append({
+                "fam": "tnc",
+                "kind": f"TNC_DANGLING_{nat}",
+                "proof": "TNC hors codes (0 €)",
+                "sev": "HAUTE" if nat in ("LOI", "LOI_ORGANIQUE", "ORDONNANCE") else "MOYENNE",
+                "code": f"Hors codes · {nat}",
+                "slug": f"tnc_{nat.lower()}",
+                "src_num": f"Art. {x.get('art_num') or '?'} ({titre[:62]})",
+                "src_id": x.get("art_id", ""),
+                "src_type": "loda",
+                "tgt_code": x.get("tgt_code_label", x.get("tgt_code", "")),
+                "tgt_num": f"{(x.get('tgt_art_num') or '').upper()} ({x.get('tgt_etat', '')} {x.get('tgt_date_fin', '')})",
+                "tgt_id": "",
+                "blame_act": titre[:120],
+                "age_years": "",
+                "title": f"[{nat} {dt[:4]}] {titre[:88]} (art. {x.get('art_num') or '?'}) → {(x.get('tgt_art_num') or '').upper()} du {x.get('tgt_code_label', '')} ({x.get('tgt_etat', '')} {x.get('tgt_date_fin', '')})",
+                "detail": x.get("snippet", ""),
+                "badge": f"Hors codes · {nat} → {x.get('tgt_etat', 'ABROGE')}",
+            })
+        for x in tnc_data.get("dup_words", [])[:200]:
+            nat = x.get("tnc_nature", "TEXTE")
+            titre = x.get("tnc_titre") or nat
+            records.append({
+                "fam": "tnc",
+                "kind": "TNC_DUPLICATE_WORD",
+                "proof": "TNC hors codes (0 €)",
+                "sev": "FAIBLE",
+                "code": f"Hors codes · {nat}",
+                "slug": f"tnc_{nat.lower()}",
+                "src_num": f"Art. {x.get('art_num') or '?'} ({titre[:62]})",
+                "src_id": x.get("art_id", ""),
+                "src_type": "loda",
+                "tgt_code": "",
+                "tgt_num": x.get("match", ""),
+                "tgt_id": "",
+                "blame_act": titre[:120],
+                "age_years": "",
+                "title": f"[{nat}] {titre[:88]} (art. {x.get('art_num') or '?'}) — Mot doublé : « {x.get('match', '')} »",
+                "detail": x.get("snippet", ""),
+                "badge": "Hors codes · MOT DOUBLÉ",
+            })
+        for x in tnc_data.get("unbalanced_guill", [])[:100]:
+            nat = x.get("tnc_nature", "TEXTE")
+            titre = x.get("tnc_titre") or nat
+            records.append({
+                "fam": "tnc",
+                "kind": "TNC_UNBALANCED_GUILLEMETS",
+                "proof": "TNC hors codes (0 €)",
+                "sev": "FAIBLE",
+                "code": f"Hors codes · {nat}",
+                "slug": f"tnc_{nat.lower()}",
+                "src_num": f"Art. {x.get('art_num') or '?'} ({titre[:62]})",
+                "src_id": x.get("art_id", ""),
+                "src_type": "loda",
+                "tgt_code": "",
+                "tgt_num": x.get("detail", ""),
+                "tgt_id": "",
+                "blame_act": titre[:120],
+                "age_years": "",
+                "title": f"[{nat}] {titre[:88]} (art. {x.get('art_num') or '?'}) — Guillemets déséquilibrés ({x.get('detail', '')})",
+                "detail": x.get("snippet", ""),
+                "badge": "Hors codes · GUILLEMETS",
+            })
+
+    # 9. Famille `kali` : Conventions collectives nationales étendues (KALI / IDCC — DILA Open Data)
+    if kali_data:
+        kali_eten = [x for x in kali_data.get("dangling_sample", []) if x.get("art_etat") == "VIGUEUR_ETEN"]
+        for x in kali_eten[:1000]:
+            idcc = x.get("idcc") or "?"
+            dt = (x.get("text_date") or "")[:10]
+            ctitre = x.get("cont_titre") or f"Convention collective IDCC {idcc}"
+            records.append({
+                "fam": "kali",
+                "kind": "KALI_ETEN_DANGLING",
+                "proof": "KALI étendu (0 €)",
+                "sev": "HAUTE" if (dt[:4].isdigit() and int(dt[:4]) >= 2020) else "MOYENNE",
+                "code": f"KALI · IDCC {idcc}" if x.get("idcc") else "KALI · Accord national",
+                "slug": f"kali_idcc_{idcc}",
+                "src_num": f"Art. {x.get('art_num') or '?'} (IDCC {idcc})",
+                "src_id": x.get("art_id", ""),
+                "src_type": "kali",
+                "tgt_code": x.get("tgt_code_label", x.get("tgt_code", "")),
+                "tgt_num": f"{(x.get('tgt_art_num') or '').upper()} ({x.get('tgt_etat', '')} {x.get('tgt_date_fin', '')})",
+                "tgt_id": "",
+                "blame_act": ctitre[:120],
+                "age_years": "",
+                "title": f"[IDCC {idcc} · {dt[:4] or '?'}] {ctitre[:78]} (art. {x.get('art_num') or '?'}) → {(x.get('tgt_art_num') or '').upper()} du {x.get('tgt_code_label', '')} ({x.get('tgt_etat', '')} {x.get('tgt_date_fin', '')})",
+                "detail": x.get("snippet", ""),
+                "badge": f"Convention étendue · {x.get('tgt_etat', 'ABROGE')}",
+            })
+
     by_fam = Counter(r["fam"] for r in records)
     by_code = Counter(r["code"] for r in records)
     by_kind = Counter(r["kind"] for r in records)
@@ -610,6 +717,40 @@ def build_linter_dashboard(
     </div>
   </div>"""
 
+    if tnc_data or kali_data:
+        ts = tnc_data.get("summary", {}) if tnc_data else {}
+        ks = kali_data.get("summary", {}) if kali_data else {}
+        top_idcc = ks.get("top_idccs_with_broken_refs", [])[:6]
+        max_idcc = top_idcc[0][1] if top_idcc else 1
+        idcc_bars_html = "\n".join(
+            f'<div class="bar-row"><span class="bar-lbl" title="{lbl}">{lbl[:34]}</span>'
+            f'<div class="bar-track"><div class="bar-fill" style="width:{val*100/max_idcc:.1f}%;background:linear-gradient(90deg,#0369a1,#0284c7)"></div></div>'
+            f'<span class="bar-val">{val}</span></div>'
+            for lbl, val in top_idcc
+        )
+        tnc_nat = ts.get("dangling_tnc_to_code_by_nature", {})
+        adv_panels_html += f"""
+  <div class="grid2">
+    <div class="panel">
+      <h3>Hors codes — Textes non codifiés en vigueur (<code>TNC_en_vigueur</code>)</h3>
+      <div style="font-size:13px;line-height:1.75;color:#1e293b">
+        <div>📚 <b>{ts.get('tnc_distinct_texts', 0):,}</b> textes non codifiés en vigueur scannés (<b>{ts.get('tnc_vigueur_articles', 0):,}</b> articles <code>VIGUEUR</code> · lois 1881/1901/1965/1978/1986/1989, ordonnances, décrets autonomes, arrêtés)</div>
+        <div>🔗 <b>{ts.get('active_tnc_citations_to_69_codes', 0):,}</b> citations actives vers les 69 codes · <b>{ts.get('dangling_tnc_to_code_total', 0):,}</b> renvois cassés vers des articles abrogés (dont <b>{tnc_nat.get('LOI', 0):,}</b> lois, <b>{tnc_nat.get('ORDONNANCE', 0):,}</b> ordonnances, <b>{tnc_nat.get('DECRET', 0):,}</b> décrets, <b>{tnc_nat.get('ARRETE', 0):,}</b> arrêtés)</div>
+        <div>🏛️ <b>{ts.get('defunct_institutions_total', 0):,}</b> mentions d'institutions supprimées · <b>{ts.get('francs_permanent_loi_ord_decret', 0):,}</b> montants en francs hors budgets annuels · <b>{ts.get('dup_words_loi_ord_decret', 0)}</b> mots doublés &amp; <b>{ts.get('unbalanced_guill_loi_ord_decret', 0)}</b> guillemets rompus</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px">Exemples phares vérifiés : Loi 1989 baux d'habitation art. 23 → CCH L. 125-2-2 (abrogé 2021) ; Loi 1978 Informatique &amp; Libertés art. 77 (« des des ») ; Décret 1967 copropriété art. 42-3 (« de de »). Export : <code>data/tnc_audit_summary.json</code></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Conventions collectives nationales (<code>KALI</code> — {ks.get('distinct_idccs', 0)} IDCC)</h3>
+      {idcc_bars_html}
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0">
+        <b>{ks.get('kali_vigueur_articles', 0):,}</b> articles en vigueur (<b>{ks.get('kali_vigueur_eten_articles', 0):,}</b> étendus) ·
+        <b>{ks.get('dangling_kali_to_code_total', 0):,}</b> renvois cassés vers les 69 codes (dont <b>{ks.get('dangling_kali_vigueur_eten', 0):,}</b> obligatoires par arrêté d'extension, y compris des accords signés en 2026) ·
+        <b>{ks.get('defunct_institutions_total', 0):,}</b> institutions supprimées (Pôle emploi, DIRECCTE, ANPE, ASSEDIC…). Export : <code>data/kali_audit_summary.json</code>
+      </p>
+    </div>
+  </div>"""
+
     data_json = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     today = datetime.now().strftime("%Y-%m-%d %H:%M")
 
@@ -669,6 +810,8 @@ def build_linter_dashboard(
   .b-wording {{ background:#fef3c7; color:var(--amber); }}
   .b-upcoming {{ background:#ffedd5; color:#c2410c; }}
   .b-missing_decree {{ background:#fce7f3; color:#be185d; }}
+  .b-tnc {{ background:#dcfce7; color:#166534; }}
+  .b-kali {{ background:#e0f2fe; color:#0369a1; }}
   .tag {{ display:inline-block; padding:2px 7px; margin:1px 3px 1px 0; border-radius:4px; background:#e2e8f0; font-size:11px; color:#334155; }}
   .card {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:10px; }}
   .card-head {{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }}
@@ -697,8 +840,8 @@ def build_linter_dashboard(
 </header>
 <main>
   <div class="intro" style="background:#ecfdf5;border-left-color:#059669">
-    <b>Volet strictement apolitique (erreurs objectives à corriger) :</b> cet outil recense uniquement des anomalies techniques vérifiables sur les 69 codes officiels français (Open Data DILA &amp; Baromètre Assemblée nationale), sans aucune orientation politique — indépendamment du volet <a href="index.html" style="color:#9a3412;font-weight:600">Simplification libérale (Propositions)</a>.
-    Les anomalies sont regroupées en <b>7 catégories claires</b> : <b>Renvois cassés &amp; cycles</b>, <b>Futures ruptures avant entrée en vigueur</b>, <b>Décrets manquants &amp; lois gelées</b>, <b>Textes dépassés</b>, <b>Coquilles rédactionnelles</b>, <b>Numérotation interne</b> et <b>Désynchronisations loi / décret</b>.
+    <b>Volet strictement apolitique (erreurs objectives à corriger) :</b> cet outil recense uniquement des anomalies techniques vérifiables sur les <b>69 codes officiels</b>, les <b>textes non codifiés en vigueur</b> (<code>TNC_en_vigueur</code>), les <b>conventions collectives nationales</b> (<code>KALI</code>) et le <b>Baromètre Assemblée nationale</b> (100 % Open Data officiel DILA / AN), sans aucune orientation politique — indépendamment du volet <a href="index.html" style="color:#9a3412;font-weight:600">Simplification libérale (Propositions)</a>.
+    Les anomalies sont regroupées en <b>9 catégories claires</b> : <b>Renvois cassés &amp; cycles</b>, <b>Futures ruptures avant entrée en vigueur</b>, <b>Décrets manquants &amp; lois gelées</b>, <b>Textes non codifiés (hors codes)</b>, <b>Conventions collectives (KALI / IDCC)</b>, <b>Textes dépassés</b>, <b>Coquilles rédactionnelles</b>, <b>Numérotation interne</b> et <b>Désynchronisations loi / décret</b>.
   </div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
@@ -716,16 +859,18 @@ def build_linter_dashboard(
   <div class="filters">
     <input id="q" type="search" placeholder="Rechercher un article, un texte blame (ex. 2007-329, 2025-1247, DIRECCTE, de de)..." />
     <select id="fFam">
-      <option value="">Toutes les catégories d'erreurs (7)</option>
+      <option value="">Toutes les catégories d'erreurs (9)</option>
       <option value="reference">Renvois cassés, décrets zombies &amp; cycles ({by_fam.get('reference',0):,})</option>
       <option value="upcoming">Futures ruptures avant entrée en vigueur ({by_fam.get('upcoming',0)})</option>
       <option value="missing_decree">Décrets manquants &amp; lois gelées — Baromètre AN × LEGI ({by_fam.get('missing_decree',0)})</option>
+      <option value="tnc">Textes non codifiés en vigueur — Lois / Ord. / Décrets hors codes ({by_fam.get('tnc',0):,})</option>
+      <option value="kali">Conventions collectives nationales étendues — KALI / IDCC ({by_fam.get('kali',0):,})</option>
       <option value="outdated">Textes dépassés — institutions, francs &amp; expirés ({by_fam.get('outdated',0)})</option>
       <option value="wording">Coquilles rédactionnelles — mots doublés &amp; guillemets ({by_fam.get('wording',0)})</option>
       <option value="numbering">Erreurs de numérotation interne — doublons / sauts ({by_fam.get('numbering',0)})</option>
       <option value="logic">Désynchronisations loi / décret certifiées ({by_fam.get('logic',0)})</option>
     </select>
-    <select id="fCode"><option value="">Tous les codes ({len(by_code)})</option></select>
+    <select id="fCode"><option value="">Tous les corpus ({len(by_code)})</option></select>
     <select id="fProof">
       <option value="">Tous niveaux de preuve</option>
       <option value="certifié Opus 5.5">Certifié Opus 5.5 (contre-expertise)</option>
@@ -733,6 +878,8 @@ def build_linter_dashboard(
       <option value="préventif upcoming">Préventif upcoming (0 €)</option>
       <option value="baromètre AN × LEGI">Baromètre AN × LEGI (officiel)</option>
       <option value="gelé LEGI 2222-02-22">Gelé LEGI 2222-02-22 (officiel)</option>
+      <option value="TNC hors codes (0 €)">TNC hors codes (0 €)</option>
+      <option value="KALI étendu (0 €)">KALI étendu (0 €)</option>
       <option value="mécanique">Mécanique (0 €)</option>
     </select>
     <select id="fSev">
@@ -762,7 +909,12 @@ const fCode = document.getElementById('fCode');
 }});
 
 function esc(s) {{ return String(s||'').replace(/[&<>"]/g, m => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}}[m])); }}
-function legiUrl(id) {{ return id ? 'https://www.legifrance.gouv.fr/codes/article_lc/' + encodeURIComponent(id) : ''; }}
+function legiUrl(id, srcType) {{
+  if (!id) return '';
+  if (srcType === 'kali' || String(id).startsWith('KALI')) return 'https://www.legifrance.gouv.fr/conv_coll/id/' + encodeURIComponent(id);
+  if (srcType === 'loda') return 'https://www.legifrance.gouv.fr/loda/article_lc/' + encodeURIComponent(id);
+  return 'https://www.legifrance.gouv.fr/codes/article_lc/' + encodeURIComponent(id);
+}}
 
 function renderKpis(rows) {{
   const cL = rows.filter(r => r.fam === 'logic').length;
@@ -772,14 +924,17 @@ function renderKpis(rows) {{
   const cW = rows.filter(r => r.fam === 'wording').length;
   const cU = rows.filter(r => r.fam === 'upcoming').length;
   const cM = rows.filter(r => r.fam === 'missing_decree').length;
+  const cT = rows.filter(r => r.fam === 'tnc').length;
+  const cK = rows.filter(r => r.fam === 'kali').length;
   document.getElementById('kpis').innerHTML = `
     <div class="kpi"><div class="lbl">Erreurs affichées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">Renvois cassés &amp; cycles</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">Renvois cassés (69 codes)</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">Hors codes (TNC)</div><div class="val" style="color:#166534">${{cT.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">Conventions (KALI étendues)</div><div class="val" style="color:#0369a1">${{cK.toLocaleString('fr-FR')}}</div></div>
     <div class="kpi"><div class="lbl">Futures ruptures (préventif)</div><div class="val" style="color:#c2410c">${{cU}}</div></div>
     <div class="kpi"><div class="lbl">Décrets manquants / gelés</div><div class="val" style="color:#be185d">${{cM}}</div></div>
     <div class="kpi"><div class="lbl">Textes dépassés / expirés</div><div class="val" style="color:var(--teal)">${{cO}}</div></div>
-    <div class="kpi"><div class="lbl">Coquilles rédactionnelles</div><div class="val" style="color:var(--amber)">${{cW}}</div></div>
-    <div class="kpi"><div class="lbl">Numérotation interne</div><div class="val" style="color:var(--blue)">${{cN}}</div></div>
+    <div class="kpi"><div class="lbl">Coquilles &amp; numérotation</div><div class="val" style="color:var(--amber)">${{cW + cN}}</div></div>
     <div class="kpi"><div class="lbl">Désynchros loi / décret</div><div class="val" style="color:var(--purple)">${{cL}}</div></div>
   `;
 }}
@@ -806,8 +961,8 @@ function render() {{
       <div class="meta"><b>${{esc(r.code)}}</b> · Article : <code>${{esc(r.src_num)}}</code> (${{esc(r.src_id)}})${{r.tgt_code ? ' · Cible : ' + esc(r.tgt_code) + ' <code>' + esc(r.tgt_num) + '</code>' : ''}}</div>
       <div class="detail">${{esc(r.detail)}}</div>
       <div class="links">
-        ${{r.src_id ? `<a href="${{legiUrl(r.src_id)}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.src_num)}} sur Légifrance</a>` : ''}}
-        ${{r.tgt_id ? `<a href="${{legiUrl(r.tgt_id)}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.tgt_num)}} sur Légifrance</a>` : ''}}
+        ${{r.src_id ? `<a href="${{legiUrl(r.src_id, r.src_type)}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.src_num)}} sur Légifrance</a>` : ''}}
+        ${{r.tgt_id ? `<a href="${{legiUrl(r.tgt_id, '')}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.tgt_num)}} sur Légifrance</a>` : ''}}
         ${{r.loi_id ? `<a href="https://www.legifrance.gouv.fr/jorf/id/${{encodeURIComponent(r.loi_id)}}" target="_blank" rel="noopener">↗ Voir la loi (${{esc(r.loi_id)}}) sur Légifrance</a>` : ''}}
       </div>
     </div>

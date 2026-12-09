@@ -1,0 +1,235 @@
+{
+  "generated_at": "2026-12-09 15:06:30",
+  "elapsed_s": 275.2,
+  "kali_xml_scanned": 307359,
+  "kali_vigueur_articles": 186816,
+  "kali_vigueur_eten_articles": 148514,
+  "distinct_conventions": 971,
+  "distinct_idccs": 308,
+  "active_kali_citations_to_69_codes": 77603,
+  "top_codes_cited_by_kali": [
+    [
+      "code_travail",
+      63143
+    ],
+    [
+      "code_secu_sociale",
+      10030
+    ],
+    [
+      "code_civil",
+      620
+    ],
+    [
+      "code_monetaire",
+      504
+    ],
+    [
+      "code_impots",
+      379
+    ],
+    [
+      "code_action_sociale",
+      345
+    ],
+    [
+      "code_rural",
+      337
+    ],
+    [
+      "code_org_judiciaire",
+      272
+    ],
+    [
+      "code_penal",
+      262
+    ],
+    [
+      "code_sante_publique",
+      242
+    ],
+    [
+      "code_construction",
+      180
+    ],
+    [
+      "code_commerce",
+      168
+    ]
+  ],
+  "dangling_kali_to_code_total": 18504,
+  "dangling_kali_vigueur_eten": 12119,
+  "top_target_codes_broken_in_kali": [
+    [
+      "code_travail",
+      17525
+    ],
+    [
+      "code_secu_sociale",
+      461
+    ],
+    [
+      "code_education",
+      156
+    ],
+    [
+      "code_sante_publique",
+      115
+    ],
+    [
+      "code_impots",
+      78
+    ],
+    [
+      "code_consommation",
+      63
+    ],
+    [
+      "code_rural",
+      35
+    ],
+    [
+      "code_electoral",
+      17
+    ],
+    [
+      "code_aviation_civile",
+      16
+    ],
+    [
+      "code_pensions_mil_inv",
+      10
+    ],
+    [
+      "code_action_sociale",
+      8
+    ],
+    [
+      "code_commerce",
+      6
+    ]
+  ],
+  "top_idccs_with_broken_refs": [
+    [
+      "IDCC 16 — Convention collective nationale des transports routiers et activi",
+      354
+    ],
+    [
+      "IDCC 1090 — Convention collective nationale du commerce et de la réparation d",
+      287
+    ],
+    [
+      "IDCC 2609 — Convention collective nationale des employés, techniciens et agen",
+      200
+    ],
+    [
+      "IDCC 2098 — Convention collective nationale du personnel des prestataires de ",
+      197
+    ],
+    [
+      "IDCC 112 — Convention collective nationale de l'industrie laitière du 20 mai",
+      196
+    ],
+    [
+      "IDCC 493 — Nouvelle convention collective nationale des vins, cidres, jus de",
+      190
+    ],
+    [
+      "IDCC 2120 — Convention collective nationale de la banque du 10 janvier 2000. ",
+      170
+    ],
+    [
+      "IDCC 2264 — Convention collective nationale de l'hospitalisation privée du 18",
+      169
+    ],
+    [
+      "IDCC 843 — Convention collective nationale de la boulangerie-pâtisserie du 1",
+      166
+    ],
+    [
+      "IDCC 2216 — Convention collective nationale du commerce de détail et de gros ",
+      163
+    ],
+    [
+      "IDCC 2148 — Convention collective nationale des télécommunications du 26 avri",
+      160
+    ],
+    [
+      "IDCC 2104 — Convention collective nationale du thermalisme du 10 septembre 19",
+      157
+    ],
+    [
+      "IDCC 1555 — Convention collective nationale de la fabrication et du commerce ",
+      153
+    ],
+    [
+      "IDCC 637 — Convention collective nationale des industries et du commerce de ",
+      153
+    ],
+    [
+      "IDCC 759 — Convention collective nationale des pompes funèbres du 1er mars 1",
+      153
+    ]
+  ],
+  "defunct_institutions_total": 2510,
+  "top_defunct_institutions": [
+    [
+      "POLE_EMPLOI",
+      1257
+    ],
+    [
+      "DIRECCTE",
+      429
+    ],
+    [
+      "RSI",
+      264
+    ],
+    [
+      "ANPE",
+      206
+    ],
+    [
+      "ASSEDIC",
+      183
+    ],
+    [
+      "TI",
+      58
+    ],
+    [
+      "TGI",
+      55
+    ],
+    [
+      "CEE",
+      26
+    ],
+    [
+      "CSA",
+      12
+    ],
+    [
+      "COB",
+      7
+    ],
+    [
+      "DDASS",
+      6
+    ],
+    [
+      "HADOPI",
+      3
+    ],
+    [
+      "DRIRE",
+      2
+    ],
+    [
+      "ONCFS",
+      2
+    ]
+  ],
+  "francs_total": 45,
+  "francs_vigueur_eten": 20
+}
