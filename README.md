@@ -14,14 +14,14 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 | **Codes analysés (V3)** | **8** (enrichissement progressif code par code) |
 | **Sections actives analysées** | **7,201** |
 | **Articles en vigueur couverts** | **27,814** |
-| **🟢 INDISPENSABLE** | **1,136** (15.8 %) |
-| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **4,321** (60.0 %) |
-| **🔴 À SUPPRIMER** *(abrogation sèche)* | **1,744** (24.2 %) |
-| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **3,747** (52.0 %) |
-| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **2,115** (29.4 %) |
-| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **207** (2.9 %) |
-| **Négociation UE requise (`NEGOCIATION_UE`)** | **27** (0.4 %) |
-| **Coût API cumulé (Batch -50 % + Cache)** | **$61.34** |
+| **🟢 INDISPENSABLE** | **1,166** (16.2 %) |
+| **🟡 FACULTATIF** *(à simplifier / fusionner / déclasser)* | **4,966** (69.0 %) |
+| **🔴 À SUPPRIMER** *(abrogation sèche)* | **1,069** (14.8 %) |
+| **Loi requise pour abroger/réformer le fond (`LOI_ORDINAIRE` + `LOI_PUIS_DECRET`)** | **3,462** (48.1 %) |
+| **Allègement réglementaire à loi constante (`DECRET_APPLICATION_ALLEGEMENT`)** | **2,430** (33.7 %) |
+| **Abrogeable par décret autonome / texte caduc seul (`DECRET_AUTONOME`)** | **113** (1.6 %) |
+| **Négociation UE requise (`NEGOCIATION_UE`)** | **30** (0.4 %) |
+| **Coût API cumulé (Batch -50 % + Cache)** | **$71.25** |
 
 > **Précision constitutionnelle (audit V3.1 — art. 21 vs art. 34 / 37)** : la quasi-totalité des dispositions réglementaires (`R.`, `D.`, `A.`) d'un code sont des **décrets/arrêtés d'application** d'articles législatifs `L.`. Abroger sèchement un décret d'application sans abroger l'article `L.` parent **ne supprime pas la norme** et crée une insécurité juridique majeure. Le pipeline croise désormais chaque section réglementaire avec les articles `L.` actifs du snapshot LEGI afin de distinguer :
 > - `LOI_PUIS_DECRET` : suppression de fond impossible par décret seul (abroger la loi `L.` d'abord, puis le décret par coordination) ;
@@ -32,20 +32,20 @@ Troisième itération du projet [`anonyme2704/legi-milei`](https://github.com/an
 
 | Code | Modèle | Sections | Articles | 🟢 INDISP. | 🟡 FACULT. | 🔴 À SUPPR. | Loi requise (L. / Loi→Décret) | Allègement décret | Décret autonome seul | PDF |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **Code de l'environnement** | `mistral-large-4` | 1 845 | 7 201 | 21.2 % | 55.9 % | 22.9 % | **41.7 %** | 619 | 71 | [PDF](analyses/code_environnement_v2.pdf) |
-| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 79.5 % | 11.2 % | **42.0 %** | 607 | 7 | [PDF](analyses/code_commerce_v2.pdf) |
-| **Code de la construction et de l'habitation** | `mistral-large-4` | 889 | 4 054 | 8.0 % | 62.4 % | 29.6 % | **52.0 %** | 309 | 48 | [PDF](analyses/code_construction_v2.pdf) |
-| **Code de la commande publique** | `mistral-large-4` | 778 | 1 789 | 26.5 % | 54.4 % | 19.1 % | **44.9 %** | 174 | 51 | [PDF](analyses/code_commande_publique_v2.pdf) |
-| **Code général des impôts** | `mistral-large-4` | 727 | 1 966 | 15.0 % | 45.7 % | 39.3 % | **85.0 %** | 0 | 0 | [PDF](analyses/code_impots_v2.pdf) |
-| **Code de l'urbanisme** | `mistral-large-4` | 676 | 2 367 | 11.1 % | 67.9 % | 21.0 % | **52.4 %** | 225 | 23 | [PDF](analyses/code_urbanisme_v2.pdf) |
-| **Code de la consommation** | `mistral-large-4` | 571 | 1 911 | 23.6 % | 56.9 % | 19.4 % | **57.4 %** | 102 | 5 | [PDF](analyses/code_consommation_v2.pdf) |
-| **Code des impositions sur les biens et services** | `mistral-large-4` | 445 | 1 295 | 7.0 % | 41.8 % | 51.2 % | **74.8 %** | 79 | 2 | [PDF](analyses/code_impositions_biens_services_v2.pdf) |
+| **Code de l'environnement** | `mistral-large-4` | 1 845 | 7 201 | 21.5 % | 64.4 % | 14.1 % | **36.0 %** | 738 | 43 | [PDF](analyses/code_environnement_v2.pdf) |
+| **Code de commerce** | `claude-opus-5-5` | 1 270 | 7 231 | 9.3 % | 82.8 % | 7.9 % | **39.9 %** | 639 | 3 | [PDF](analyses/code_commerce_v2.pdf) |
+| **Code de la construction et de l'habitation** | `mistral-large-4` | 889 | 4 054 | 8.0 % | 69.7 % | 22.3 % | **48.8 %** | 361 | 23 | [PDF](analyses/code_construction_v2.pdf) |
+| **Code de la commande publique** | `mistral-large-4` | 778 | 1 789 | 27.1 % | 63.4 % | 9.5 % | **40.4 %** | 214 | 35 | [PDF](analyses/code_commande_publique_v2.pdf) |
+| **Code général des impôts** | `mistral-large-4` | 727 | 1 966 | 16.1 % | 63.1 % | 20.8 % | **83.1 %** | 0 | 0 | [PDF](analyses/code_impots_v2.pdf) |
+| **Code de l'urbanisme** | `mistral-large-4` | 676 | 2 367 | 11.4 % | 75.7 % | 12.9 % | **49.0 %** | 260 | 6 | [PDF](analyses/code_urbanisme_v2.pdf) |
+| **Code de la consommation** | `mistral-large-4` | 571 | 1 911 | 24.9 % | 62.4 % | 12.8 % | **53.6 %** | 117 | 2 | [PDF](analyses/code_consommation_v2.pdf) |
+| **Code des impositions sur les biens et services** | `claude-sonnet-5-5` | 445 | 1 295 | 7.4 % | 64.3 % | 28.3 % | **67.9 %** | 101 | 1 | [PDF](analyses/code_impositions_biens_services_v2.pdf) |
 
 ### Comparaison directe v1 (Mistral Small 4) vs v2 (Claude Opus 5.5)
 
 Sur les **6,402 sections communes** :
-- **Taux d'accord de catégorie** : **44.5 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
-- **Confiances cassées (≤ 30 %)** : **2,532 en v1 → 7 en v2**.
+- **Taux d'accord de catégorie** : **38.9 %** (Opus 5.5 restaure les véritables ancres juridiques — directives UE, conventions internationales, socle pénal/sociétaire — et cible chirurgicalement les dispositions obsolètes ou corporatistes).
+- **Confiances cassées (≤ 30 %)** : **2,532 en v1 → 5 en v2**.
 - **Faux drapeaux `ABROGE` sur articles en vigueur** : **903 en v1 → 0 en v2**.
 
 ---

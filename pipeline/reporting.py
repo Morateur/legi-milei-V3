@@ -39,6 +39,9 @@ def export_csv(out_path: Path | None = None, *, code_slug: str | None = None, db
         "score_ordre_public",
         "score_bureaucratie",
         "score_substituabilite",
+        "score_impact_economique",
+        "public_impacte",
+        "proposition_concrete",
         "drapeaux_json",
         "articles_cles_json",
         "base_legislative_json",
@@ -214,7 +217,18 @@ def build_html_dashboard(
       <option value="constit">Contrôle Conseil constitutionnel / QPC</option>
       <option value="zero">0 décision (signal droit peu contentieux / mort)</option>
     </select>
+    <select id="fPub">
+      <option value="">Tous publics impactés</option>
+      <option value="PME_TPE">PME / TPE</option>
+      <option value="PARTICULIERS">Particuliers</option>
+      <option value="GRANDES_ENTREPRISES">Grandes entreprises</option>
+      <option value="COLLECTIVITES">Collectivités</option>
+      <option value="ADMINISTRATION">Administration</option>
+      <option value="SECTEUR_REGULE">Secteur régulé</option>
+      <option value="TOUS">Tous</option>
+    </select>
     <select id="fSort">
+      <option value="imp">Tri : Impact économique décroissant (V3.5)</option>
       <option value="conf">Tri : Confiance décroissante</option>
       <option value="juri">Tri : Jurisprudence (contentieux décroissant)</option>
       <option value="cit_ext">Tri : Risque de cascade (citations externes)</option>
@@ -306,6 +320,7 @@ function applyFilters() {{
   const act = document.getElementById('fAct').value;
   const pas = document.getElementById('fPass').value;
   const jur = document.getElementById('fJuri').value;
+  const pub = document.getElementById('fPub').value;
   const srt = document.getElementById('fSort').value;
   filtered = DATA.filter(r =>
     (!c || r.code === c) &&
@@ -313,15 +328,16 @@ function applyFilters() {{
     (!veh || r.veh === veh) &&
     (!act || r.act === act) &&
     (!pas || String(r.pass) === pas) &&
+    (!pub || r.pub === pub) &&
     (!jur || (jur === 'any' && r.juri > 0) || (jur === 'high' && r.juri >= 20) || (jur === 'constit' && r.juri_cc > 0) || (jur === 'zero' && r.juri === 0)) &&
-    (!q || (r.title + ' ' + r.path + ' ' + r.just + ' ' + r.code + ' ' + r.keys.join(' ')).toLowerCase().includes(q))
-  ).sort((a, b) => srt === 'cit_ext' ? ((b.cit_ext || 0) - (a.cit_ext || 0)) : srt === 'juri' ? ((b.juri || 0) - (a.juri || 0)) : ((b.conf || 0) - (a.conf || 0)));
+    (!q || (r.title + ' ' + r.path + ' ' + r.just + ' ' + (r.prop || '') + ' ' + r.code + ' ' + r.keys.join(' ')).toLowerCase().includes(q))
+  ).sort((a, b) => srt === 'imp' ? (((b.s_imp || 0) - (a.s_imp || 0)) || ((b.conf || 0) - (a.conf || 0))) : srt === 'cit_ext' ? ((b.cit_ext || 0) - (a.cit_ext || 0)) : srt === 'juri' ? ((b.juri || 0) - (a.juri || 0)) : ((b.conf || 0) - (a.conf || 0)));
   page = 1;
   renderKpis(filtered);
   render();
 }}
 
-['q','fCode','fCat','fVeh','fAct','fPass','fJuri','fSort'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
+['q','fCode','fCat','fVeh','fAct','fPass','fJuri','fPub','fSort'].forEach(id => document.getElementById(id).addEventListener('input', applyFilters));
 document.getElementById('prev').onclick = () => {{ if (page > 1) {{ page--; render(); }} }};
 document.getElementById('next').onclick = () => {{ page++; render(); }};
 applyFilters();
