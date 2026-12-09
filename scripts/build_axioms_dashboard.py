@@ -248,7 +248,7 @@ def build_axioms_dashboard(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Axiomes &amp; Indétermination V4 — Variante légère de l'axiomatisation du Droit français</title>
+<title>Flou juridique, axiomes &amp; contentieux réel — Audit apolitique (69 codes)</title>
 <style>
   :root {{
     --bg: #0b1020; --panel: #131a30; --panel2: #192342; --border: #26335c;
@@ -325,10 +325,10 @@ def build_axioms_dashboard(
 <div class="wrap">
   <div class="topbar">
     <div class="nav-pills">
-      <a class="nav-pill" href="index.html">← Explorateur V3 (8 codes)</a>
-      <a class="nav-pill" href="linter.html">Compilateur LEGI (5 familles)</a>
-      <a class="nav-pill active" href="axioms.html">Axiomes &amp; Indétermination (V4)</a>
-      <a class="nav-pill" href="proofs.html">Preuves Formelles · 11 codes (Lean 4)</a>
+      <a class="nav-pill" href="linter.html">🔎 Erreurs objectives (Apolitique)</a>
+      <a class="nav-pill" href="proofs.html">📐 Contradictions &amp; vides (Apolitique)</a>
+      <a class="nav-pill active" href="axioms.html">⚖️ Flou &amp; contentieux (Apolitique)</a>
+      <a class="nav-pill" style="border-color:#ea580c;color:#fed7aa;background:rgba(124,45,18,.35)" href="index.html">✂️ Simplification libérale (Propositions)</a>
     </div>
     <div class="nav-pills">
       <a class="nav-pill" href="../data/axioms_findings.csv" download>Télécharger CSV open data</a>
@@ -336,7 +336,7 @@ def build_axioms_dashboard(
     </div>
   </div>
 
-  <h1>Axiomes Racines, Indétermination &amp; Contradictions Verticales (V4)</h1>
+  <h1><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid #10b981;color:#a7f3d0;vertical-align:middle;margin-right:10px">Volet apolitique</span>Flou juridique, axiomes &amp; contentieux réel</h1>
   <p class="subtitle">
     Variante légère et empirique de l'« axiomatisation du Droit » appliquée aux <strong>{s['codes_scanned']} codes officiels français</strong>
     (<strong>{s['vigueur_articles_scanned']:,} articles en vigueur</strong>) croisés avec la jurisprudence réelle (CE/CAA, Cour de cassation, Conseil constitutionnel — 0 € de coût API, 100 % déterministe et vérifiable sur Légifrance).

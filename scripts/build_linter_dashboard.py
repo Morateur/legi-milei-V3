@@ -86,7 +86,7 @@ def build_linter_dashboard(
                 "tgt_id": b["art_a"]["id"],
                 "title": f"{b['art_b']['num']} ({b['art_b'].get('date_debut','')[:4]}) → {b['art_a']['num']} ({b['art_a'].get('date_debut','')[:4]}) : {b.get('trigger_cite','')}",
                 "detail": reason,
-                "badge": f"logic · {b.get('stage2', {}).get('drift_type', 'DRIFT')}",
+                "badge": f"Loi / Décret · {b.get('stage2', {}).get('drift_type', 'DÉSYNCHRO')}",
             })
 
     if logic_path.exists():
@@ -107,7 +107,7 @@ def build_linter_dashboard(
                     "tgt_id": b["art_a"]["id"],
                     "title": f"{b['art_b']['num']} (avis consultatif) vs {b['art_a']['num']} (avis conforme — loi 3DS)",
                     "detail": (b.get("stage3", {}).get("reasoning") or "").strip(),
-                    "badge": "logic · QUALIFICATION_CONFLIT",
+                    "badge": "Loi / Décret · CONFLIT DE QUALIFICATION",
                 })
 
     codes_scanned = 0
@@ -137,7 +137,7 @@ def build_linter_dashboard(
                 "tgt_id": "",
                 "title": f"Art. {x['art_num']} — Montant encore exprimé en francs : « {x['match']} »",
                 "detail": x["snippet"],
-                "badge": "outdated · FRANCS",
+                "badge": "Texte dépassé · FRANCS",
             })
 
         for x in lr.get("defunct_institutions", []):
@@ -155,7 +155,7 @@ def build_linter_dashboard(
                 "tgt_id": "",
                 "title": f"Art. {x['art_num']} — Cite une institution supprimée : {x['institution_label']}",
                 "detail": x["snippet"],
-                "badge": f"outdated · {x['institution_key']}",
+                "badge": f"Texte dépassé · {x['institution_key']}",
             })
 
         # 3. Famille `numbering` : Doublons & sauts de subdivisions (hors annexes multi-chapitres)
@@ -176,7 +176,7 @@ def build_linter_dashboard(
                 "tgt_id": "",
                 "title": f"Art. {x['art_num']} — {x['detail']}",
                 "detail": x["snippet"],
-                "badge": f"numbering · {x['kind']}",
+                "badge": f"Numérotation · {x['kind']}",
             })
 
         # 4. Famille `wording` : Mots doublés & guillemets déséquilibrés
@@ -195,7 +195,7 @@ def build_linter_dashboard(
                 "tgt_id": "",
                 "title": f"Art. {x['art_num']} — Mot doublé involontaire : « {x['match']} »",
                 "detail": x["snippet"],
-                "badge": "wording · MOT_DOUBLE",
+                "badge": "Coquille · MOT DOUBLÉ",
             })
 
         for x in lr.get("wording_unbalanced_guillemets", []):
@@ -213,7 +213,7 @@ def build_linter_dashboard(
                 "tgt_id": "",
                 "title": f"Art. {x['art_num']} — {x['detail']}",
                 "detail": x["snippet"],
-                "badge": "wording · GUILLEMETS",
+                "badge": "Coquille · GUILLEMETS",
             })
 
         # 5. Famille `reference` : Décrets zombies + subdivisions abrogées/inexistantes + pointeurs morts
@@ -232,7 +232,7 @@ def build_linter_dashboard(
                 "tgt_id": x.get("tgt_art_id", ""),
                 "title": f"Art. {x['src_art_num']} → subdivision {x['subdiv']} de l'art. {x['tgt_art_num']} (marquée ABROGÉE)",
                 "detail": f"{x['snippet']}  |  Cible : {x.get('tgt_snippet', '')}",
-                "badge": f"reference · SUBDIVISION ABROGÉE ({x['subdiv']})",
+                "badge": f"Renvoi cassé · SUBDIVISION ABROGÉE ({x['subdiv']})",
             })
 
         for x in lr.get("dangling_subdiv_missing", []):
@@ -250,7 +250,7 @@ def build_linter_dashboard(
                 "tgt_id": x.get("tgt_art_id", ""),
                 "title": f"Art. {x['src_art_num']} → subdivision {x['subdiv']} absente de l'art. {x['tgt_art_num']} ({_code_label(x['tgt_code'])})",
                 "detail": f"{x['snippet']}  |  Cible : {x.get('tgt_snippet', '')}",
-                "badge": f"reference · SUBDIVISION INEXISTANTE ({x['subdiv']})",
+                "badge": f"Renvoi cassé · SUBDIVISION INEXISTANTE ({x['subdiv']})",
             })
 
         orphan_keys: set[tuple[str, str, str]] = set()
@@ -277,7 +277,7 @@ def build_linter_dashboard(
                 "age_years": bl_age if bl_age is not None else "",
                 "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')}{age_suffix})",
                 "detail": x["snippet"] + bl_suffix,
-                "badge": f"reference · DÉCRET ZOMBIE ({x['tgt_etat']})",
+                "badge": f"Renvoi cassé · DÉCRET ZOMBIE ({x['tgt_etat']})",
             })
 
         for x in lr.get("dangling_ref_abroge", []):
@@ -304,7 +304,7 @@ def build_linter_dashboard(
                 "age_years": bl_age if bl_age is not None else "",
                 "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} du {_code_label(x['tgt_code'])} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')}{age_suffix})",
                 "detail": x["snippet"] + bl_suffix,
-                "badge": f"reference · POINTEUR MORT ({x['tgt_etat']})",
+                "badge": f"Renvoi cassé · POINTEUR MORT ({x['tgt_etat']})",
             })
 
     # 6. Modules avancés (`legalis-verifier` + `houritsu` upcoming)
@@ -326,7 +326,7 @@ def build_linter_dashboard(
                 "age_years": "",
                 "title": f"Définition mutuelle circulaire : {x['a_art_num']} ↔ {x['b_art_num']} ({_code_label(x['b_code'])})",
                 "detail": f"A→B : {x['a_to_b_snippet']}  |  B→A : {x['b_to_a_snippet']}",
-                "badge": "reference · DÉFINITION CIRCULAIRE",
+                "badge": "Renvois · DÉFINITION CIRCULAIRE",
             })
 
         for x in (adv_data.get("module1_dead_code") or {}).get("items", []):
@@ -346,7 +346,7 @@ def build_linter_dashboard(
                 "age_years": x["years_overdue"],
                 "title": f"Art. {x['art_num']} — Disposition temporaire expirée depuis {x['expired_year']} ({x['years_overdue']} ans) encore en VIGUEUR",
                 "detail": x["snippet"],
-                "badge": f"outdated · DEAD CODE ({x['expired_year']})",
+                "badge": f"Texte dépassé · EXPIRÉ ({x['expired_year']})",
             })
 
         m2 = adv_data.get("module2_upcoming") or {}
@@ -372,7 +372,7 @@ def build_linter_dashboard(
                 "age_years": "",
                 "title": f"[Préventif {bdate}] Art. {x['src_art_num']} → {x['tgt_art_num']} va casser (ABROGE_DIFF sans mise à jour)",
                 "detail": x["snippet"] + act_note,
-                "badge": "upcoming · FUTUR DÉCRET ZOMBIE" if is_od else "upcoming · FUTURE RUPTURE DE LIEN",
+                "badge": "Préventif · FUTUR DÉCRET ZOMBIE" if is_od else "Préventif · FUTURE RUPTURE",
             })
 
         for x in m2.get("vdiff_broken_refs", []):
@@ -394,7 +394,7 @@ def build_linter_dashboard(
                 "age_years": "",
                 "title": f"[VIGUEUR_DIFF {dd}] Art. {x['src_art_num']} pointe déjà vers {x['tgt_art_num']} ({x['tgt_etat']} {x['tgt_date_fin']})",
                 "detail": x["snippet"] + act_note,
-                "badge": "upcoming · VIGUEUR_DIFF LIEN MORT",
+                "badge": "Préventif · FUTUR TEXTE LIEN MORT",
             })
 
         for x in m2.get("vdiff_quality_faults", []):
@@ -416,7 +416,7 @@ def build_linter_dashboard(
                 "age_years": "",
                 "title": f"[VIGUEUR_DIFF {dd}] Art. {x['art_num']} — {x['detail']}",
                 "detail": x["snippet"] + act_note,
-                "badge": f"upcoming · {x['kind'].replace('UPCOMING_', '')}",
+                "badge": f"Préventif · {x['kind'].replace('UPCOMING_', '')}",
             })
 
     # 7. Famille `missing_decree` : Baromètre officiel Assemblée nationale × LEGI + Articles gelés 2222-02-22
@@ -442,7 +442,7 @@ def build_linter_dashboard(
                 "age_years": age_y if age_y is not None else "",
                 "title": f"Art. {x['matched_art_num']} — Décret en attente depuis {age_str} ({x.get('date_loi', '?')})",
                 "detail": f"{x.get('objet') or '(objet non précisé)'} · Loi : {x.get('titre_loi', '')[:140]}{obs}",
-                "badge": "missing_decree · DÉCRET MANQUANT (VIGUEUR)",
+                "badge": "Décret manquant · EN VIGUEUR",
             })
 
         for x in baro_data.get("confirmed_dead_items", []):
@@ -464,7 +464,7 @@ def build_linter_dashboard(
                 "age_years": age_y if age_y is not None else "",
                 "title": f"[Échéancier obsolète] Art. {x['matched_art_num']} affiché « en attente » alors qu'il est {x['confirmed_dead_etat']} ({x.get('confirmed_dead_date', '?')})",
                 "detail": f"Mesure du baromètre jamais basculée en « sans objet » : {x.get('objet', '')[:160]} · Loi : {x.get('titre_loi', '')[:120]}",
-                "badge": f"missing_decree · SUIVI OBSOLÈTE ({x['confirmed_dead_etat']})",
+                "badge": f"Suivi obsolète · DÉJÀ {x['confirmed_dead_etat']}",
             })
 
     if frozen_data:
@@ -489,7 +489,7 @@ def build_linter_dashboard(
                 "age_years": yf,
                 "title": f"[Gelé 2222-02-22 · {yf} ans] Art. {x['art_num']} jamais entré en vigueur ({x.get('reason', '')})",
                 "detail": f"{x.get('snippet', '')} · Acte d'origine : {x.get('source_act', '?')}",
-                "badge": f"missing_decree · GELÉ 2222-02-22 ({oy})",
+                "badge": f"Loi gelée 2222 · ({oy})",
             })
 
     by_fam = Counter(r["fam"] for r in records)
@@ -632,7 +632,7 @@ def build_linter_dashboard(
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Compilateur LEGI — 5 familles de bugs objectifs du droit français</title>
+<title>Erreurs objectives dans les codes français — Audit apolitique (69 codes)</title>
 <style>
   :root {{ --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --border:#e2e8f0;
            --purple:#6d28d9; --red:#b91c1c; --amber:#b45309; --teal:#0f766e; --blue:#1d4ed8; --slate:#334155; }}
@@ -686,23 +686,19 @@ def build_linter_dashboard(
 <body>
 <header>
   <div>
-    <h1>Compilateur LEGI — 5 familles de bugs objectifs du droit français</h1>
-    <p>Généré le {today} · {codes_scanned} codes officiels ({vigueur_scanned:,} articles en vigueur) · Taxonomie 5 familles inspirée de Lexifina · 100 % vérifiable sur Légifrance</p>
+    <h1><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#065f46;color:#a7f3d0;vertical-align:middle;margin-right:8px">Volet apolitique · Erreurs à corriger</span>Erreurs objectives dans les codes français</h1>
+    <p>Généré le {today} · {codes_scanned} codes officiels ({vigueur_scanned:,} articles en vigueur) · Audit technique, neutre et 100 % vérifiable sur Légifrance</p>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <a class="nav-btn" href="index.html">← Explorateur Legi-Milei V3</a>
-    <a class="nav-btn" href="axioms.html">⚖️ Axiomes &amp; Indétermination (V4)</a>
-    <a class="nav-btn" href="proofs.html">📐 Preuves Formelles (SymPy &amp; Lean 4)</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <a class="nav-btn" style="background:#064e3b;border-color:#10b981;color:#d1fae5" href="proofs.html">📐 Contradictions &amp; vides (Apolitique)</a>
+    <a class="nav-btn" style="background:#064e3b;border-color:#10b981;color:#d1fae5" href="axioms.html">⚖️ Flou &amp; contentieux (Apolitique)</a>
+    <a class="nav-btn" style="background:#7c2d12;border-color:#ea580c;color:#fed7aa" href="index.html">✂️ Simplification libérale (Propositions)</a>
   </div>
 </header>
 <main>
-  <div class="intro">
-    <b>Approche apolitique (inspirée de <code>lexifina/lean-us-law</code>) :</b> analyseur statique &amp; formel des 69 codes officiels français (snapshot LEGI DILA + Conseil constitutionnel) classant chaque anomalie en <b>5 familles</b> :
-    <b><code>logic</code></b> (désynchronisations loi/décret certifiées par contre-expertise Claude Opus 5.5),
-    <b><code>reference</code></b> (décrets zombies &amp; pointeurs morts vers articles abrogés/transférés),
-    <b><code>outdated</code></b> (institutions officiellement supprimées &amp; montants en francs),
-    <b><code>numbering</code></b> (subdivisions dupliquées ou sautées) et
-    <b><code>wording</code></b> (mots doublés &amp; guillemets non fermés).
+  <div class="intro" style="background:#ecfdf5;border-left-color:#059669">
+    <b>Volet strictement apolitique (erreurs objectives à corriger) :</b> cet outil recense uniquement des anomalies techniques vérifiables sur les 69 codes officiels français (Open Data DILA &amp; Baromètre Assemblée nationale), sans aucune orientation politique — indépendamment du volet <a href="index.html" style="color:#9a3412;font-weight:600">Simplification libérale (Propositions)</a>.
+    Les anomalies sont regroupées en <b>7 catégories claires</b> : <b>Renvois cassés &amp; cycles</b>, <b>Futures ruptures avant entrée en vigueur</b>, <b>Décrets manquants &amp; lois gelées</b>, <b>Textes dépassés</b>, <b>Coquilles rédactionnelles</b>, <b>Numérotation interne</b> et <b>Désynchronisations loi / décret</b>.
   </div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
@@ -720,14 +716,14 @@ def build_linter_dashboard(
   <div class="filters">
     <input id="q" type="search" placeholder="Rechercher un article, un texte blame (ex. 2007-329, 2025-1247, DIRECCTE, de de)..." />
     <select id="fFam">
-      <option value="">Toutes les familles (7)</option>
-      <option value="logic">logic — Désynchronisations loi/décret certifiées Opus 5.5 ({by_fam.get('logic',0)})</option>
-      <option value="reference">reference — Décrets zombies, pointeurs morts &amp; cycles ({by_fam.get('reference',0):,})</option>
-      <option value="outdated">outdated — Institutions supprimées, francs &amp; dead code expiré ({by_fam.get('outdated',0)})</option>
-      <option value="numbering">numbering — Doublons / sauts de subdivisions ({by_fam.get('numbering',0)})</option>
-      <option value="wording">wording — Mots doublés &amp; guillemets ({by_fam.get('wording',0)})</option>
-      <option value="upcoming">upcoming — Audit préventif VIGUEUR_DIFF / ABROGE_DIFF ({by_fam.get('upcoming',0)})</option>
-      <option value="missing_decree">missing_decree — Décrets manquants (Baromètre AN × LEGI) &amp; gelés 2222 ({by_fam.get('missing_decree',0)})</option>
+      <option value="">Toutes les catégories d'erreurs (7)</option>
+      <option value="reference">Renvois cassés, décrets zombies &amp; cycles ({by_fam.get('reference',0):,})</option>
+      <option value="upcoming">Futures ruptures avant entrée en vigueur ({by_fam.get('upcoming',0)})</option>
+      <option value="missing_decree">Décrets manquants &amp; lois gelées — Baromètre AN × LEGI ({by_fam.get('missing_decree',0)})</option>
+      <option value="outdated">Textes dépassés — institutions, francs &amp; expirés ({by_fam.get('outdated',0)})</option>
+      <option value="wording">Coquilles rédactionnelles — mots doublés &amp; guillemets ({by_fam.get('wording',0)})</option>
+      <option value="numbering">Erreurs de numérotation interne — doublons / sauts ({by_fam.get('numbering',0)})</option>
+      <option value="logic">Désynchronisations loi / décret certifiées ({by_fam.get('logic',0)})</option>
     </select>
     <select id="fCode"><option value="">Tous les codes ({len(by_code)})</option></select>
     <select id="fProof">
@@ -777,14 +773,14 @@ function renderKpis(rows) {{
   const cU = rows.filter(r => r.fam === 'upcoming').length;
   const cM = rows.filter(r => r.fam === 'missing_decree').length;
   document.getElementById('kpis').innerHTML = `
-    <div class="kpi"><div class="lbl">Anomalies affichées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">logic (Opus 5.5)</div><div class="val" style="color:var(--purple)">${{cL}}</div></div>
-    <div class="kpi"><div class="lbl">reference (renvois/cycles)</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">outdated (inst./dead code)</div><div class="val" style="color:var(--teal)">${{cO}}</div></div>
-    <div class="kpi"><div class="lbl">numbering (I → III)</div><div class="val" style="color:var(--blue)">${{cN}}</div></div>
-    <div class="kpi"><div class="lbl">wording (coquilles)</div><div class="val" style="color:var(--amber)">${{cW}}</div></div>
-    <div class="kpi"><div class="lbl">upcoming (préventif)</div><div class="val" style="color:#c2410c">${{cU}}</div></div>
-    <div class="kpi"><div class="lbl">missing_decree (AN×LEGI)</div><div class="val" style="color:#be185d">${{cM}}</div></div>
+    <div class="kpi"><div class="lbl">Erreurs affichées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">Renvois cassés &amp; cycles</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">Futures ruptures (préventif)</div><div class="val" style="color:#c2410c">${{cU}}</div></div>
+    <div class="kpi"><div class="lbl">Décrets manquants / gelés</div><div class="val" style="color:#be185d">${{cM}}</div></div>
+    <div class="kpi"><div class="lbl">Textes dépassés / expirés</div><div class="val" style="color:var(--teal)">${{cO}}</div></div>
+    <div class="kpi"><div class="lbl">Coquilles rédactionnelles</div><div class="val" style="color:var(--amber)">${{cW}}</div></div>
+    <div class="kpi"><div class="lbl">Numérotation interne</div><div class="val" style="color:var(--blue)">${{cN}}</div></div>
+    <div class="kpi"><div class="lbl">Désynchros loi / décret</div><div class="val" style="color:var(--purple)">${{cL}}</div></div>
   `;
 }}
 

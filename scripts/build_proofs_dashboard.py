@@ -96,7 +96,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Preuves formelles de fond — {data['codes_count']} codes français (SymPy &amp; Lean 4)</title>
+<title>Contradictions &amp; vides juridiques prouvés — {data['codes_count']} codes (Apolitique)</title>
 <style>
   :root {{
     --bg: #0b1020; --panel: #131a30; --panel2: #0f1629; --border: #26335c;
@@ -156,10 +156,10 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
 <div class="wrap">
   <div class="topbar">
     <div class="nav-pills">
-      <a class="nav-pill" href="index.html">← Explorateur V3</a>
-      <a class="nav-pill" href="linter.html">Compilateur LEGI (5 familles)</a>
-      <a class="nav-pill" href="axioms.html">Axiomes &amp; Indétermination (V4)</a>
-      <a class="nav-pill active" href="proofs.html">Preuves Formelles · {data['codes_count']} codes (SymPy &amp; Lean 4)</a>
+      <a class="nav-pill" href="linter.html">🔎 Erreurs objectives (Apolitique)</a>
+      <a class="nav-pill active" href="proofs.html">📐 Contradictions &amp; vides · {data['codes_count']} codes (Apolitique)</a>
+      <a class="nav-pill" href="axioms.html">⚖️ Flou &amp; contentieux (Apolitique)</a>
+      <a class="nav-pill" style="border-color:#ea580c;color:#fed7aa;background:rgba(124,45,18,.35)" href="index.html">✂️ Simplification libérale (Propositions)</a>
     </div>
     <div class="nav-pills">
       <a class="nav-pill" href="../formal/DroitFrancaisPreuves.lean" download>Télécharger DroitFrancaisPreuves.lean</a>
@@ -167,7 +167,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
     </div>
   </div>
 
-  <h1>Preuves formelles de fond — {data['codes_count']} codes français (SymPy &amp; Lean 4)</h1>
+  <h1><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid #10b981;color:#a7f3d0;vertical-align:middle;margin-right:10px">Volet apolitique</span>Contradictions &amp; vides juridiques prouvés — {data['codes_count']} codes français</h1>
   <p class="subtitle">
     Formalisation exacte de blocs normatifs calculables sur <strong>{data['codes_count']} grands codes officiels</strong>
     (Travail, Urbanisme, Consommation, Route, Commande publique, Impôts, Pénal, Électoral, Santé publique, CGCT, Transports).
