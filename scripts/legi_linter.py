@@ -88,7 +88,7 @@ _IMPLICIT_PREFIXED_RE = re.compile(
     re.IGNORECASE,
 )
 _OTHER_TEXT_AFTER_RE = re.compile(
-    r"^\s*(?:,|et\s+[^.;]{1,60})?\s*(?:du\s+code|de\s+la\s+loi|de\s+l'ordonnance|du\s+decret|"
+    r"^\s*(?:,|et\s+[^.;]{1,60})?\s*(?:du\s+code|du\s+meme\s+code|de\s+la\s+loi|de\s+l'ordonnance|du\s+decret|"
     r"du\s+livre|du\s+traite|de\s+la\s+directive|du\s+reglement|du\s+cgi|du\s+lpf|du\s+cgct|du\s+cch)",
     re.IGNORECASE,
 )
@@ -169,6 +169,192 @@ _QPC_CENSURE_RE = re.compile(
     re.IGNORECASE,
 )
 _DECIDE_SECTION_RE = re.compile(r"\bD[EÉ]CIDE\s*:(.*)$", re.DOTALL)
+
+
+# --- Famille `reference` (subdivisions) : renvois cassés vers II/III/IV ou 1°/2°/3° abrogés ou inexistants ---
+_SUB_ROMAN_ANY_RE = re.compile(
+    r"(?:^|[\s.;:(\n])(X|IX|VIII|VII|VI|IV|V|III|II|I)(?:\s*(?:bis|ter|quater))?\s*(?:\.\s*[-–—]?|\s+[-–—]|\))"
+)
+_SUB_ROMAN_ABROGE_RE = re.compile(
+    r"(?:^|[\s.;:(\n])(X|IX|VIII|VII|VI|IV|V|III|II|I)\s*\.?\s*[-–—]?\s*\(?\s*(?:abrog[eé]|supprim[eé]|disjoint|p[eé]rim[eé])",
+    re.IGNORECASE,
+)
+_SUB_ITEM_ANY_RE = re.compile(r"\b(\d{1,2})\s*[°º]")
+_SUB_ITEM_ABROGE_RE = re.compile(
+    r"\b(\d{1,2})\s*[°º]\s*\(?\s*(?:abrog[eé]|supprim[eé]|disjoint|p[eé]rim[eé])",
+    re.IGNORECASE,
+)
+_SUB_ART_NUM_PAT = r"(?P<num>(?:LO|L|R|D|A)\.?\s*\*?\s*\d{1,4}(?:-\d+)+(?:\s+(?:bis|ter|quater))?|\d{1,4}(?:-\d+)+)"
+_SUB_REF_ROM_ART_RE = re.compile(rf"\b(?:au|du)\s+(?P<rom>X|IX|VIII|VII|VI|IV|V|III|II)\s+de\s+l'article\s+{_SUB_ART_NUM_PAT}")
+_SUB_REF_ROM_SELF_RE = re.compile(r"\b(?:au|du)\s+(?P<rom>X|IX|VIII|VII|VI|IV|V|III|II)\s+du\s+present\s+article\b")
+_SUB_REF_ITEM_ART_RE = re.compile(
+    rf"\b(?:au|du)\s+(?P<item>\d{{1,2}})\s*[°º]\s+(?:du\s+(?:X|IX|VIII|VII|VI|IV|V|III|II|I)\s+)?de\s+l'article\s+{_SUB_ART_NUM_PAT}"
+)
+_SUB_REF_ITEM_SELF_RE = re.compile(
+    r"\b(?:au|du)\s+(?P<item>\d{1,2})\s*[°º]\s+(?:du\s+(?:X|IX|VIII|VII|VI|IV|V|III|II|I)\s+)?du\s+present\s+article\b"
+)
+
+
+def detect_broken_subdivision_refs(
+    vigueur_articles: list[dict],
+    alias_to_slug: dict[str, str],
+    prefixed_codes: set[str],
+) -> tuple[list[dict], list[dict]]:
+    """
+    Détecte les renvois d'articles VIGUEUR vers une subdivision (II..X ou 1°..30°)
+    d'un article lui-même VIGUEUR lorsque cette subdivision est explicitement marquée (Abrogé)
+    ou n'existe plus du tout dans l'article cible (inspiré de lean-canadian-law).
+    """
+    sorted_aliases = sorted(alias_to_slug.keys(), key=len, reverse=True)
+    code_tail_re = (
+        re.compile(
+            r"^\s*(?:du\s+present\s+code|(?P<alias>" + "|".join(re.escape(x) for x in sorted_aliases) + r"))(?![a-z0-9])",
+            re.IGNORECASE,
+        )
+        if sorted_aliases
+        else re.compile(r"^\s*du\s+present\s+code(?![a-z0-9])", re.IGNORECASE)
+    )
+
+    art_by_key: dict[tuple[str, str], dict] = {}
+    struct_by_key: dict[tuple[str, str], dict] = {}
+    for a in vigueur_articles:
+        k = (a["code_slug"], a["norm_num"])
+        art_by_key[k] = a
+        txt = a.get("text") or ""
+        paras = a.get("paragraphs") or ([txt] if txt else [])
+        romans = set(_SUB_ROMAN_ANY_RE.findall(txt))
+        for p in paras:
+            rm = re.match(r"^\s*(X|IX|VIII|VII|VI|IV|V|III|II|I)\b", p)
+            if rm:
+                romans.add(rm.group(1))
+        struct_by_key[k] = {
+            "romans": romans,
+            "romans_abroge": set(_SUB_ROMAN_ABROGE_RE.findall(txt)),
+            "items": {int(x) for x in _SUB_ITEM_ANY_RE.findall(txt)},
+            "items_abroge": {int(x) for x in _SUB_ITEM_ABROGE_RE.findall(txt)},
+        }
+
+    subdiv_abroge: list[dict] = []
+    subdiv_missing: list[dict] = []
+    seen: set[tuple[str, str, str, str, str]] = set()
+
+    for a in vigueur_articles:
+        txt = a.get("text") or ""
+        if not txt or "annexe" in a["code_slug"] or a["num"].lower().startswith("annexe"):
+            continue
+        norm = strip_accents_lower(txt)
+        if "article" not in norm:
+            continue
+        src_slug = a["code_slug"]
+        src_key = (src_slug, a["norm_num"])
+
+        # Texte sans accents conservant la casse (indispensable pour II/III/IV exacts)
+        txt_noacc = (
+            txt.replace("é", "e").replace("è", "e").replace("ê", "e").replace("à", "a")
+            .replace("â", "a").replace("î", "i").replace("ï", "i").replace("ô", "o")
+            .replace("û", "u").replace("ù", "u").replace("ç", "c").replace("É", "E")
+        )
+
+        def _ctx_ok(pos: int) -> bool:
+            w = norm[max(0, pos - 80) : min(len(norm), pos + 110)]
+            return not _HISTORICAL_CTX_RE.search(w)
+
+        def _resolve(raw_num: str, end_pos: int) -> tuple[str, str] | None:
+            tgt_num = normalize_art_num(raw_num)
+            if not tgt_num:
+                return None
+            after_norm = norm[end_pos : end_pos + 95]
+            cm = code_tail_re.match(after_norm)
+            if cm:
+                al = cm.groupdict().get("alias")
+                tgt_slug = alias_to_slug[al.lower()] if al else src_slug
+            else:
+                if src_slug not in prefixed_codes or not re.match(r"^(?:LO|L|R|D|A)\d", tgt_num):
+                    return None
+                if _OTHER_TEXT_AFTER_RE.match(after_norm):
+                    return None
+                tgt_slug = src_slug
+            tk = (tgt_slug, tgt_num)
+            return tk if tk in struct_by_key else None
+
+        def _rec(is_abroge: bool, tk: tuple[str, str], sub_lbl: str, pos: int, end: int) -> None:
+            kind = "SUBDIV_ABROGEE" if is_abroge else "SUBDIV_INEXISTANTE"
+            dk = (kind, a["art_id"], tk[0], tk[1], sub_lbl)
+            if dk in seen:
+                return
+            seen.add(dk)
+            tgt = art_by_key[tk]
+            tgt_head = strip_accents_lower(tgt["text"][:180])
+            if "est ainsi modifie" in tgt_head or "est remplace par" in tgt_head or "est complete par" in tgt_head:
+                return
+            row = {
+                "kind": kind,
+                "src_code": src_slug,
+                "src_art_id": a["art_id"],
+                "src_art_num": a["num"],
+                "tgt_code": tk[0],
+                "tgt_art_id": tgt["art_id"],
+                "tgt_art_num": tgt["num"],
+                "subdiv": sub_lbl,
+                "same_code": src_slug == tk[0],
+                "snippet": txt[max(0, pos - 45) : min(len(txt), end + 95)].strip(),
+                "tgt_snippet": tgt["text"][:180],
+            }
+            if is_abroge:
+                subdiv_abroge.append(row)
+            else:
+                subdiv_missing.append(row)
+
+        # 1. Blocs romains (II..X)
+        for m in _SUB_REF_ROM_SELF_RE.finditer(txt_noacc):
+            if not _ctx_ok(m.start()):
+                continue
+            rom = m.group("rom")
+            st = struct_by_key[src_key]
+            if rom in st["romans_abroge"]:
+                _rec(True, src_key, rom, m.start(), m.end())
+            elif rom not in st["romans"]:
+                _rec(False, src_key, rom, m.start(), m.end())
+
+        for m in _SUB_REF_ROM_ART_RE.finditer(txt_noacc):
+            if not _ctx_ok(m.start()):
+                continue
+            tk = _resolve(m.group("num"), m.end())
+            if not tk:
+                continue
+            rom = m.group("rom")
+            st = struct_by_key[tk]
+            if rom in st["romans_abroge"]:
+                _rec(True, tk, rom, m.start(), m.end())
+            elif rom not in st["romans"]:
+                _rec(False, tk, rom, m.start(), m.end())
+
+        # 2. Items numérotés (1°..30°)
+        if "°" in txt or "º" in txt:
+            for m in _SUB_REF_ITEM_SELF_RE.finditer(txt_noacc):
+                if not _ctx_ok(m.start()):
+                    continue
+                it = int(m.group("item"))
+                st = struct_by_key[src_key]
+                if it in st["items_abroge"]:
+                    _rec(True, src_key, f"{it}°", m.start(), m.end())
+                elif it not in st["items"]:
+                    _rec(False, src_key, f"{it}°", m.start(), m.end())
+
+            for m in _SUB_REF_ITEM_ART_RE.finditer(txt_noacc):
+                if not _ctx_ok(m.start()):
+                    continue
+                tk = _resolve(m.group("num"), m.end())
+                if not tk:
+                    continue
+                it = int(m.group("item"))
+                st = struct_by_key[tk]
+                if it in st["items_abroge"]:
+                    _rec(True, tk, f"{it}°", m.start(), m.end())
+                elif it not in st["items"]:
+                    _rec(False, tk, f"{it}°", m.start(), m.end())
+
+    return subdiv_abroge, subdiv_missing
 
 
 def is_regulatory_num(norm_num: str) -> bool:
@@ -552,6 +738,13 @@ def analyze_articles_in_memory(
                     "sentence": cen["sentence"],
                 })
 
+    # --- FAMILLE `reference` (subdivisions) : renvois cassés vers II/III/IV ou 1°..30° abrogés/inexistants ---
+    subdiv_abroge, subdiv_missing = detect_broken_subdivision_refs(
+        vigueur_articles=vigueur_articles,
+        alias_to_slug=alias_to_slug,
+        prefixed_codes=prefixed_codes,
+    )
+
     return {
         "summary": {
             "codes_scanned": len(alive_nums),
@@ -559,6 +752,8 @@ def analyze_articles_in_memory(
             "dangling_ref_abroge": len(dangling_abroge),
             "dangling_ref_abroge_explicit": sum(1 for x in dangling_abroge if x["explicit"]),
             "orphan_decrees": len(orphan_decrees),
+            "dangling_subdiv_abroge": len(subdiv_abroge),
+            "dangling_subdiv_missing": len(subdiv_missing),
             "self_references": len(self_refs),
             "defunct_institutions": len(defunct_insts),
             "anachronism_francs": len(francs_hits),
@@ -572,6 +767,8 @@ def analyze_articles_in_memory(
         "top_defunct_institutions": Counter(x["institution_key"] for x in defunct_insts).most_common(20),
         "dangling_ref_abroge": dangling_abroge,
         "orphan_decrees": orphan_decrees,
+        "dangling_subdiv_abroge": subdiv_abroge,
+        "dangling_subdiv_missing": subdiv_missing,
         "self_references": self_refs,
         "defunct_institutions": defunct_insts,
         "anachronism_francs": francs_hits,
@@ -690,7 +887,34 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=PROJECT_ROOT / "db" / "legi_linter_report.json",
     )
+    parser.add_argument(
+        "--update-subdivs-from-cache",
+        type=Path,
+        default=None,
+        help="Met à jour uniquement les renvois cassés vers subdivisions depuis db/legi_vigueur_cache.json (~60 s).",
+    )
     args = parser.parse_args(argv)
+
+    if args.update_subdivs_from_cache is not None:
+        vigueur_articles = json.loads(args.update_subdivs_from_cache.read_text(encoding="utf-8"))
+        all_slugs = {a["code_slug"] for a in vigueur_articles}
+        _, alias_to_slug = build_code_alias_matcher(all_slugs)
+        nums_by_code: dict[str, set[str]] = defaultdict(set)
+        for a in vigueur_articles:
+            nums_by_code[a["code_slug"]].add(a["norm_num"])
+        prefixed_codes = {
+            sl for sl, nums in nums_by_code.items()
+            if nums and sum(1 for x in nums if re.match(r"^(?:LO|L|R|D|A)\d", x)) / len(nums) > 0.70
+        }
+        sub_ab, sub_miss = detect_broken_subdivision_refs(vigueur_articles, alias_to_slug, prefixed_codes)
+        res = json.loads(args.output.read_text(encoding="utf-8"))
+        res["dangling_subdiv_abroge"] = sub_ab
+        res["dangling_subdiv_missing"] = sub_miss
+        res["summary"]["dangling_subdiv_abroge"] = len(sub_ab)
+        res["summary"]["dangling_subdiv_missing"] = len(sub_miss)
+        args.output.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[LEGI-LINT] Subdivisions mises à jour -> {args.output} | SUBDIV_ABROGEE={len(sub_ab)} | SUBDIV_INEXISTANTE={len(sub_miss)}")
+        return 0
 
     res = scan_legi_tar(args.tar, constit_tar=args.constit_tar)
     args.output.parent.mkdir(parents=True, exist_ok=True)

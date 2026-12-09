@@ -437,7 +437,11 @@ class TestLegiMileiV2(unittest.TestCase):
              "text": "Le délai est de 15 jours francs et la somme est de 10 000 francs CFP en Polynésie française.", "paragraphs": []},
             # 5) Article censuré par QPC toujours VIGUEUR (date_debut < date_dec)
             {"code_slug": "code_commerce", "art_id": "A7", "num": "L500-1", "norm_num": "L500-1", "date_debut": "2012-01-01",
-             "text": "Disposition censurée non mise à jour.", "paragraphs": []},
+             "text": "I.-Disposition censurée non mise à jour. II.-(Abrogé).", "paragraphs": []},
+            # 6) Renvoi cassé vers subdivision abrogée (II de L500-1) + subdivision inexistante (5° de L300-2)
+            #    + faux positif "du même code" après un autre code (doit être ignoré)
+            {"code_slug": "code_commerce", "art_id": "A8", "num": "L400-1", "norm_num": "L400-1", "date_debut": "2023-01-01",
+             "text": "En application du II de l'article L. 500-1 et du 5° de l'article L. 300-2 du présent code, ou du 3° de l'article L. 100-1 du même code.", "paragraphs": []},
         ]
         censures = [{
             "dec_id": "CONSTEXT001", "dec_num": "2020-850 QPC", "date_dec": "2020-07-10",
@@ -450,6 +454,8 @@ class TestLegiMileiV2(unittest.TestCase):
         s = res["summary"]
         self.assertEqual(s["dangling_ref_abroge"], 1)          # A1 uniquement
         self.assertEqual(s["orphan_decrees"], 1)               # R100-2 -> L100-99
+        self.assertEqual(s["dangling_subdiv_abroge"], 1)       # L400-1 -> II de L500-1 (Abrogé)
+        self.assertEqual(s["dangling_subdiv_missing"], 1)      # L400-1 -> 5° de L300-2 (pas "du même code"!)
         self.assertEqual(s["self_references"], 1)              # L300-1 -> L300-1
         self.assertEqual(s["defunct_institutions"], 2)         # TGI + ANPE
         self.assertEqual(s["anachronism_francs"], 1)           # A5 uniquement (pas A6!)

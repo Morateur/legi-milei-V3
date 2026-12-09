@@ -1,21 +1,23 @@
 {
-  "updated_at": "2026-12-08 17:01:52",
+  "updated_at": "2026-12-09 07:01:16",
   "codes_scanned": 69,
   "vigueur_articles_scanned": 159121,
-  "total_faults": 3207,
+  "total_faults": 3486,
   "by_family": {
     "logic": 27,
     "outdated": 136,
     "numbering": 89,
     "wording": 102,
-    "reference": 2853
+    "reference": 3132
   },
   "by_kind": {
     "DANGLING_ABROGE": 2391,
     "ORPHAN_DECREE": 462,
+    "SUBDIV_INEXISTANTE": 240,
     "DUPLICATE_WORD": 74,
     "SKIPPED_SUBDIVISION": 71,
     "INST_DIRECCTE": 40,
+    "SUBDIV_ABROGEE": 39,
     "UNBALANCED_GUILLEMETS": 28,
     "DRIFT_CERTIFIE": 26,
     "INST_RSI": 21,
@@ -86,63 +88,63 @@
   "top_codes": [
     [
       "Code de la sécurité sociale",
-      495
-    ],
-    [
-      "Code du travail",
-      285
-    ],
-    [
-      "Code rural et de la pêche maritime",
-      282
+      514
     ],
     [
       "Code de la santé publique",
-      262
+      317
     ],
     [
-      "Code général des collectivités territoriales",
-      175
+      "Code rural et de la pêche maritime",
+      310
+    ],
+    [
+      "Code du travail",
+      304
     ],
     [
       "Code de la construction et de l'habitation",
-      173
+      187
+    ],
+    [
+      "Code général des collectivités territoriales",
+      179
     ],
     [
       "Code de commerce",
-      162
-    ],
-    [
-      "Code de l'action sociale et des familles",
-      130
+      176
     ],
     [
       "Code monétaire et financier",
-      112
+      139
+    ],
+    [
+      "Code de l'action sociale et des familles",
+      136
     ],
     [
       "Code de l'environnement",
-      103
-    ],
-    [
-      "Code des transports",
-      75
+      125
     ],
     [
       "Code de l'énergie",
-      74
+      84
+    ],
+    [
+      "Code des transports",
+      82
     ],
     [
       "Code de l'éducation",
-      70
+      75
+    ],
+    [
+      "Code des assurances",
+      67
     ],
     [
       "Code général des impôts, annexe III",
       62
-    ],
-    [
-      "Code des assurances",
-      56
     ]
   ]
 }

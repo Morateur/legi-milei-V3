@@ -202,7 +202,43 @@ def build_linter_dashboard(
                 "badge": "wording · GUILLEMETS",
             })
 
-        # 5. Famille `reference` : Décrets zombies + autres pointeurs morts vers ABROGÉ/TRANSFÉRÉ
+        # 5. Famille `reference` : Décrets zombies + subdivisions abrogées/inexistantes + pointeurs morts
+        for x in lr.get("dangling_subdiv_abroge", []):
+            records.append({
+                "fam": "reference",
+                "kind": "SUBDIV_ABROGEE",
+                "proof": "prouvé statique",
+                "sev": "HAUTE",
+                "code": _code_label(x["src_code"]),
+                "slug": x["src_code"],
+                "src_num": x["src_art_num"],
+                "src_id": x["src_art_id"],
+                "tgt_code": _code_label(x["tgt_code"]),
+                "tgt_num": f"{x['tgt_art_num']} ({x['subdiv']})",
+                "tgt_id": x.get("tgt_art_id", ""),
+                "title": f"Art. {x['src_art_num']} → subdivision {x['subdiv']} de l'art. {x['tgt_art_num']} (marquée ABROGÉE)",
+                "detail": f"{x['snippet']}  |  Cible : {x.get('tgt_snippet', '')}",
+                "badge": f"reference · SUBDIVISION ABROGÉE ({x['subdiv']})",
+            })
+
+        for x in lr.get("dangling_subdiv_missing", []):
+            records.append({
+                "fam": "reference",
+                "kind": "SUBDIV_INEXISTANTE",
+                "proof": "prouvé statique",
+                "sev": "MOYENNE",
+                "code": _code_label(x["src_code"]),
+                "slug": x["src_code"],
+                "src_num": x["src_art_num"],
+                "src_id": x["src_art_id"],
+                "tgt_code": _code_label(x["tgt_code"]),
+                "tgt_num": f"{x['tgt_art_num']} ({x['subdiv']})",
+                "tgt_id": x.get("tgt_art_id", ""),
+                "title": f"Art. {x['src_art_num']} → subdivision {x['subdiv']} absente de l'art. {x['tgt_art_num']} ({_code_label(x['tgt_code'])})",
+                "detail": f"{x['snippet']}  |  Cible : {x.get('tgt_snippet', '')}",
+                "badge": f"reference · SUBDIVISION INEXISTANTE ({x['subdiv']})",
+            })
+
         orphan_keys: set[tuple[str, str, str]] = set()
         for x in lr.get("orphan_decrees", []):
             orphan_keys.add((x["src_art_id"], x["tgt_code"], x["tgt_norm"]))
