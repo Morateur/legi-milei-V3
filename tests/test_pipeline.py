@@ -760,6 +760,60 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertIn("compilateur V4", up)
         self.assertIn("28/45", up)
 
+    def test_local_cost_levers_overseas_filter_and_sibling_merge(self):
+        # 1. Filtre Outre-mer (compteurs COM + adaptations DOM)
+        self.assertTrue(extractor.is_overseas_section(
+            "Chapitre IV : Dispositions applicables en Polynésie française",
+            "Livre VII > Outre-mer > Polynésie française",
+            counters_only=True,
+        ))
+        self.assertTrue(extractor.is_overseas_section(
+            "Section 1 : Guadeloupe",
+            "Livre V > Outre-mer > Guadeloupe",
+            counters_only=False,
+        ))
+        self.assertFalse(extractor.is_overseas_section(
+            "Section 1 : Guadeloupe",
+            "Livre V > Outre-mer > Guadeloupe",
+            counters_only=True,
+        ))
+        self.assertFalse(extractor.is_overseas_section(
+            "Section 1 : Durée légale du travail",
+            "Livre Ier > Titre II > Chapitre Ier > Section 1",
+        ))
+
+        # 2. Fusion micro-sections sœurs : fusionne même parent + même nature, ne mélange JAMAIS L. et R. !
+        entries = [
+            {"section_id": "S1", "code_slug": "code_travail", "code_id": "C1", "code_titre": "Code du travail",
+             "title": "Sous-section 1", "path": "Livre I > Chapitre 1 > Sous-section 1", "depth": 3,
+             "nb_articles": 1, "nature_dominante": "Législative (L. — Loi ordinaire)", "payload": "Art. L1 " + "a" * 300,
+             "truncated": False, "articles": [], "base_l_list": [], "base_legislative_summary": "",
+             "citations_externes_total": 2, "citations_externes_max": 2, "juri_decisions_total": 5,
+             "juri_admin_count": 0, "juri_judiciaire_count": 5, "juri_constit_count": 0,
+             "linter_alerts": ["A1"], "ambiguity_score_max": 10},
+            {"section_id": "S2", "code_slug": "code_travail", "code_id": "C1", "code_titre": "Code du travail",
+             "title": "Sous-section 2", "path": "Livre I > Chapitre 1 > Sous-section 2", "depth": 3,
+             "nb_articles": 2, "nature_dominante": "Législative (L. — Loi ordinaire)", "payload": "Art. L2 " + "b" * 300,
+             "truncated": False, "articles": [], "base_l_list": [], "base_legislative_summary": "",
+             "citations_externes_total": 3, "citations_externes_max": 3, "juri_decisions_total": 4,
+             "juri_admin_count": 0, "juri_judiciaire_count": 4, "juri_constit_count": 0,
+             "linter_alerts": ["A2"], "ambiguity_score_max": 22},
+            # Même parent mais nature R. -> NE DOIT PAS fusionner avec L. !
+            {"section_id": "S3", "code_slug": "code_travail", "code_id": "C1", "code_titre": "Code du travail",
+             "title": "Sous-section 3", "path": "Livre I > Chapitre 1 > Sous-section 3", "depth": 3,
+             "nb_articles": 1, "nature_dominante": "Réglementaire (R. — Décret en Conseil d'État)", "payload": "Art. R1 " + "c" * 300,
+             "truncated": False, "articles": [], "base_l_list": ["L. 1"], "base_legislative_summary": "Base L. 1",
+             "citations_externes_total": 0, "citations_externes_max": 0, "juri_decisions_total": 0,
+             "juri_admin_count": 0, "juri_judiciaire_count": 0, "juri_constit_count": 0,
+             "linter_alerts": [], "ambiguity_score_max": 0},
+        ]
+        merged = extractor.merge_small_sibling_sections(entries, max_single_chars=2400, max_merged_chars=8000)
+        self.assertEqual(len(merged), 2)
+        self.assertEqual(merged[0]["nb_articles"], 3)
+        self.assertEqual(merged[0]["juri_decisions_total"], 9)
+        self.assertEqual(merged[0]["ambiguity_score_max"], 22)
+        self.assertEqual(merged[1]["section_id"], "S3")
+
 
 if __name__ == "__main__":
     unittest.main()

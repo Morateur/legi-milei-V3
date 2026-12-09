@@ -30,7 +30,9 @@ from .extractor import (
     detect_dominant_nature,
     detect_statutory_dependency,
     estimate_tokens,
+    is_overseas_section,
     load_section,
+    merge_small_sibling_sections,
 )
 from .prompting import SYSTEM_PROMPT_V2, build_user_prompt, validate_classification
 from .providers import BatchItem, make_provider
@@ -163,11 +165,15 @@ def prepare_items_for_slugs(
     pass_num: int = 1,
     skip_already_done: bool = True,
     limit: int | None = None,
+    skip_overseas: bool = False,
+    overseas_counters_only: bool = False,
+    merge_small_sections: bool = False,
     extracted_root: Path | None = None,
     db_path: Path = DB_PATH,
 ) -> tuple[list[tuple[BatchItem, int, str]], int]:
     """
     Extrait les articles LEGI, persiste les sections en base, détecte les coquilles mortes (0 $),
+    applique optionnellement les leviers locaux (`skip_overseas`, `merge_small_sections`),
     et retourne [(BatchItem, est_input_tokens, prompt_hash), ...], nb_empty_shells.
     """
     db.init_db(db_path)
@@ -176,6 +182,7 @@ def prepare_items_for_slugs(
     v4_alerts_by_art, v4_amb_by_art = _load_v4_article_signals() if extracted_root is None else ({}, {})
     items: list[tuple[BatchItem, int, str]] = []
     empty_shells = 0
+    raw_entries: list[dict] = []
 
     for slug in slugs:
         cfg = _codes.CODES[slug]
@@ -183,6 +190,9 @@ def prepare_items_for_slugs(
         for row in leaves:
             sid = row["id"]
             if sid in done_ids:
+                continue
+
+            if skip_overseas and is_overseas_section(row["title"], row["path"], counters_only=overseas_counters_only):
                 continue
 
             sec = load_section(sid, cfg["legitext_id"], extracted_root=extracted_root)
@@ -207,6 +217,9 @@ def prepare_items_for_slugs(
                 continue
 
             payload, truncated = build_section_payload(sec)
+            if skip_overseas and is_overseas_section(row["title"], row["path"], payload, counters_only=overseas_counters_only):
+                continue
+
             nature = detect_dominant_nature(sec.articles, row["path"])
             dep = detect_statutory_dependency(
                 code_legitext_id=cfg["legitext_id"],
@@ -226,55 +239,89 @@ def prepare_items_for_slugs(
                     sec_alerts.extend(v4_alerts_by_art[aid])
                 if aid in v4_amb_by_art and v4_amb_by_art[aid] > sec_amb_max:
                     sec_amb_max = v4_amb_by_art[aid]
-            user_prompt = build_user_prompt(
-                code_titre=cfg["titre"],
-                breadcrumb=row["path"],
-                section_id=sid,
-                nb_articles=len(sec.articles),
-                nature_dominante=nature,
-                payload=payload,
-                truncated=truncated,
-                base_legislative=dep["summary"],
-                citations_externes_total=int(emp.get("citations_externes_total", 0)),
-                citations_externes_max=int(emp.get("citations_externes_max", 0)),
-                juri_decisions_total=int(emp.get("juri_decisions_total", 0)),
-                juri_admin_count=int(emp.get("juri_admin_count", 0)),
-                juri_judiciaire_count=int(emp.get("juri_judiciaire_count", 0)),
-                juri_constit_count=int(emp.get("juri_constit_count", 0)),
-                empirical_known=empirical_available,
-                linter_alerts=sec_alerts[:5] if sec_alerts else None,
-                ambiguity_score_max=sec_amb_max,
-            )
-            est_in_tok = estimate_tokens(user_prompt)
 
-            db.upsert_section(
-                section_id=sid,
-                code_slug=slug,
-                code_id=cfg["legitext_id"],
-                code_titre=cfg["titre"],
-                title=row["title"],
-                path=row["path"],
-                depth=row["depth"],
-                nb_articles=len(sec.articles),
-                nature_dominante=nature,
-                is_empty_shell=False,
-                payload_text=payload,
-                payload_truncated=truncated,
-                payload_tokens_est=est_in_tok,
-                base_legislative=dep["linked_l_articles"] or dep["linked_l_chapters"],
-                db_path=db_path,
-            )
+            raw_entries.append({
+                "section_id": sid,
+                "code_slug": slug,
+                "code_id": cfg["legitext_id"],
+                "code_titre": cfg["titre"],
+                "title": row["title"],
+                "path": row["path"],
+                "depth": row["depth"],
+                "nb_articles": len(sec.articles),
+                "nature_dominante": nature,
+                "payload": payload,
+                "truncated": truncated,
+                "articles": sec.articles,
+                "base_l_list": dep["linked_l_articles"] or dep["linked_l_chapters"],
+                "base_legislative_summary": dep["summary"],
+                "citations_externes_total": int(emp.get("citations_externes_total", 0)),
+                "citations_externes_max": int(emp.get("citations_externes_max", 0)),
+                "juri_decisions_total": int(emp.get("juri_decisions_total", 0)),
+                "juri_admin_count": int(emp.get("juri_admin_count", 0)),
+                "juri_judiciaire_count": int(emp.get("juri_judiciaire_count", 0)),
+                "juri_constit_count": int(emp.get("juri_constit_count", 0)),
+                "linter_alerts": sec_alerts[:5],
+                "ambiguity_score_max": sec_amb_max,
+            })
+            if not merge_small_sections and limit is not None and len(raw_entries) >= limit:
+                break
+        if not merge_small_sections and limit is not None and len(raw_entries) >= limit:
+            break
 
-            p_hash = db.hash_text(SYSTEM_PROMPT_V2 + "\n---\n" + user_prompt)
-            items.append(
-                (
-                    BatchItem(custom_id=sid, system_prompt=SYSTEM_PROMPT_V2, user_prompt=user_prompt),
-                    est_in_tok,
-                    p_hash,
-                )
+    final_entries = merge_small_sibling_sections(raw_entries) if merge_small_sections else raw_entries
+    if limit is not None:
+        final_entries = final_entries[:limit]
+
+    for e in final_entries:
+        sid = e["section_id"]
+        user_prompt = build_user_prompt(
+            code_titre=e["code_titre"],
+            breadcrumb=e["path"],
+            section_id=sid,
+            nb_articles=e["nb_articles"],
+            nature_dominante=e["nature_dominante"],
+            payload=e["payload"],
+            truncated=e["truncated"],
+            base_legislative=e["base_legislative_summary"],
+            citations_externes_total=e["citations_externes_total"],
+            citations_externes_max=e["citations_externes_max"],
+            juri_decisions_total=e["juri_decisions_total"],
+            juri_admin_count=e["juri_admin_count"],
+            juri_judiciaire_count=e["juri_judiciaire_count"],
+            juri_constit_count=e["juri_constit_count"],
+            empirical_known=empirical_available,
+            linter_alerts=e["linter_alerts"] or None,
+            ambiguity_score_max=e["ambiguity_score_max"],
+        )
+        est_in_tok = estimate_tokens(user_prompt)
+
+        db.upsert_section(
+            section_id=sid,
+            code_slug=e["code_slug"],
+            code_id=e["code_id"],
+            code_titre=e["code_titre"],
+            title=e["title"],
+            path=e["path"],
+            depth=e["depth"],
+            nb_articles=e["nb_articles"],
+            nature_dominante=e["nature_dominante"],
+            is_empty_shell=False,
+            payload_text=e["payload"],
+            payload_truncated=e["truncated"],
+            payload_tokens_est=est_in_tok,
+            base_legislative=e["base_l_list"],
+            db_path=db_path,
+        )
+
+        p_hash = db.hash_text(SYSTEM_PROMPT_V2 + "\n---\n" + user_prompt)
+        items.append(
+            (
+                BatchItem(custom_id=sid, system_prompt=SYSTEM_PROMPT_V2, user_prompt=user_prompt),
+                est_in_tok,
+                p_hash,
             )
-            if limit is not None and len(items) >= limit:
-                return items, empty_shells
+        )
 
     return items, empty_shells
 
@@ -446,6 +493,9 @@ def submit_batch_for_slugs(
     max_budget_usd: float | None = None,
     limit: int | None = None,
     pass_num: int = 1,
+    skip_overseas: bool = False,
+    overseas_counters_only: bool = False,
+    merge_small_sections: bool = False,
     dry_run: bool = False,
     extracted_root: Path | None = None,
     db_path: Path = DB_PATH,
@@ -457,6 +507,9 @@ def submit_batch_for_slugs(
         pass_num=pass_num,
         skip_already_done=True,
         limit=limit,
+        skip_overseas=skip_overseas,
+        overseas_counters_only=overseas_counters_only,
+        merge_small_sections=merge_small_sections,
         extracted_root=extracted_root,
         db_path=db_path,
     )
