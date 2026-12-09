@@ -23,16 +23,22 @@ from pipeline.codes import CODES
 LINTER_REPORT = PROJECT_ROOT / "db" / "legi_linter_report.json"
 DRIFT_REPORT = PROJECT_ROOT / "db" / "legi_drift_audit.json"
 LOGIC_REPORT = PROJECT_ROOT / "db" / "legi_logic_audit.json"
+ADVANCED_REPORT = PROJECT_ROOT / "db" / "legi_advanced_audit.json"
+BAROMETRE_REPORT = PROJECT_ROOT / "db" / "barometre_missing_decrees.json"
+MISSING_DEC_REPORT = PROJECT_ROOT / "db" / "legi_missing_decrees.json"
 OUT_HTML = PROJECT_ROOT / "docs" / "linter.html"
 OUT_SUMMARY = PROJECT_ROOT / "data" / "linter_summary.json"
 OUT_CSV = PROJECT_ROOT / "data" / "linter_faults.csv"
+OUT_ADV_SUMMARY = PROJECT_ROOT / "data" / "advanced_audit_summary.json"
 
 FAMILY_LABELS = {
     "logic": "Logique & coordination (Opus 5.5)",
-    "reference": "Renvois cassés & décrets zombies",
-    "outdated": "Droit dépassé (institutions & francs)",
+    "reference": "Renvois cassés, décrets zombies & cycles",
+    "outdated": "Droit dépassé (institutions, francs & dead code expiré)",
     "numbering": "Numérotation interne (doublons / sauts)",
     "wording": "Coquilles mécaniques (mots doublés / « »)",
+    "upcoming": "Audit préventif (VIGUEUR_DIFF / ABROGE_DIFF)",
+    "missing_decree": "Décrets manquants & lois gelées (Baromètre AN × LEGI)",
 }
 
 
@@ -45,11 +51,19 @@ def build_linter_dashboard(
     linter_path: Path = LINTER_REPORT,
     drift_path: Path = DRIFT_REPORT,
     logic_path: Path = LOGIC_REPORT,
+    advanced_path: Path = ADVANCED_REPORT,
+    barometre_path: Path = BAROMETRE_REPORT,
+    missing_dec_path: Path = MISSING_DEC_REPORT,
     out_html: Path = OUT_HTML,
     out_summary: Path = OUT_SUMMARY,
     out_csv: Path = OUT_CSV,
+    out_adv_summary: Path = OUT_ADV_SUMMARY,
 ) -> dict:
     records: list[dict] = []
+    adv_data: dict = json.loads(advanced_path.read_text(encoding="utf-8")) if advanced_path.exists() else {}
+    baro_data: dict = json.loads(barometre_path.read_text(encoding="utf-8")) if barometre_path.exists() else {}
+    frozen_data: dict = (json.loads(missing_dec_path.read_text(encoding="utf-8")).get("piste1_frozen_2222") or {}) if missing_dec_path.exists() else {}
+    blame_lookup: dict = (adv_data.get("module3_git_blame") or {}).get("blame_lookup", {})
 
     # 1. Famille `logic` (Étage 2 — certifié par contre-expertise Claude Opus 5.5)
     if drift_path.exists():
@@ -242,6 +256,11 @@ def build_linter_dashboard(
         orphan_keys: set[tuple[str, str, str]] = set()
         for x in lr.get("orphan_decrees", []):
             orphan_keys.add((x["src_art_id"], x["tgt_code"], x["tgt_norm"]))
+            bl = blame_lookup.get(f"{x['src_art_id']}|{x['tgt_code']}|{x['tgt_norm']}", {})
+            bl_act = bl.get("act", "")
+            bl_age = bl.get("age")
+            bl_suffix = f" · Blame : {bl_act}" if bl_act else ""
+            age_suffix = f" ({bl_age:.1f} ans)" if isinstance(bl_age, (int, float)) else ""
             records.append({
                 "fam": "reference",
                 "kind": "ORPHAN_DECREE",
@@ -253,15 +272,22 @@ def build_linter_dashboard(
                 "src_id": x["src_art_id"],
                 "tgt_code": _code_label(x["tgt_code"]),
                 "tgt_num": x["tgt_art_num"],
-                "tgt_id": "",
-                "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')})",
-                "detail": x["snippet"],
+                "tgt_id": bl.get("tgt_id", ""),
+                "blame_act": bl_act,
+                "age_years": bl_age if bl_age is not None else "",
+                "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')}{age_suffix})",
+                "detail": x["snippet"] + bl_suffix,
                 "badge": f"reference · DÉCRET ZOMBIE ({x['tgt_etat']})",
             })
 
         for x in lr.get("dangling_ref_abroge", []):
             if (x["src_art_id"], x["tgt_code"], x["tgt_norm"]) in orphan_keys:
                 continue
+            bl = blame_lookup.get(f"{x['src_art_id']}|{x['tgt_code']}|{x['tgt_norm']}", {})
+            bl_act = bl.get("act", "")
+            bl_age = bl.get("age")
+            bl_suffix = f" · Blame : {bl_act}" if bl_act else ""
+            age_suffix = f" ({bl_age:.1f} ans)" if isinstance(bl_age, (int, float)) else ""
             records.append({
                 "fam": "reference",
                 "kind": "DANGLING_ABROGE",
@@ -273,10 +299,197 @@ def build_linter_dashboard(
                 "src_id": x["src_art_id"],
                 "tgt_code": _code_label(x["tgt_code"]),
                 "tgt_num": x["tgt_art_num"],
-                "tgt_id": "",
-                "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} du {_code_label(x['tgt_code'])} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')})",
-                "detail": x["snippet"],
+                "tgt_id": bl.get("tgt_id", ""),
+                "blame_act": bl_act,
+                "age_years": bl_age if bl_age is not None else "",
+                "title": f"Art. {x['src_art_num']} → {x['tgt_art_num'].upper()} du {_code_label(x['tgt_code'])} ({x['tgt_etat']} le {x.get('tgt_date_fin', '?')}{age_suffix})",
+                "detail": x["snippet"] + bl_suffix,
                 "badge": f"reference · POINTEUR MORT ({x['tgt_etat']})",
+            })
+
+    # 6. Modules avancés (`legalis-verifier` + `houritsu` upcoming)
+    if adv_data:
+        for x in (adv_data.get("module1_cycles") or {}).get("strict_def_cycles", []):
+            records.append({
+                "fam": "reference",
+                "kind": "CIRCULAR_DEFINITION",
+                "proof": "prouvé statique",
+                "sev": "MOYENNE",
+                "code": _code_label(x["a_code"]),
+                "slug": x["a_code"],
+                "src_num": x["a_art_num"],
+                "src_id": x["a_art_id"],
+                "tgt_code": _code_label(x["b_code"]),
+                "tgt_num": x["b_art_num"],
+                "tgt_id": x["b_art_id"],
+                "blame_act": "",
+                "age_years": "",
+                "title": f"Définition mutuelle circulaire : {x['a_art_num']} ↔ {x['b_art_num']} ({_code_label(x['b_code'])})",
+                "detail": f"A→B : {x['a_to_b_snippet']}  |  B→A : {x['b_to_a_snippet']}",
+                "badge": "reference · DÉFINITION CIRCULAIRE",
+            })
+
+        for x in (adv_data.get("module1_dead_code") or {}).get("items", []):
+            records.append({
+                "fam": "outdated",
+                "kind": x["kind"],
+                "proof": "prouvé statique",
+                "sev": "MOYENNE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": f"expiré {x['expired_year']}",
+                "tgt_id": "",
+                "blame_act": "",
+                "age_years": x["years_overdue"],
+                "title": f"Art. {x['art_num']} — Disposition temporaire expirée depuis {x['expired_year']} ({x['years_overdue']} ans) encore en VIGUEUR",
+                "detail": x["snippet"],
+                "badge": f"outdated · DEAD CODE ({x['expired_year']})",
+            })
+
+        m2 = adv_data.get("module2_upcoming") or {}
+        for x in m2.get("upcoming_breaks", []):
+            is_od = x["kind"] == "UPCOMING_ORPHAN_DECREE"
+            bdate = x["break_date"]
+            if bdate == "2222-02-22":
+                bdate = "date différée (décret)"
+            act_note = f" · Abrogation par : {x['abrogating_act']}" if x.get("abrogating_act") else ""
+            records.append({
+                "fam": "upcoming",
+                "kind": x["kind"],
+                "proof": "préventif upcoming",
+                "sev": "HAUTE",
+                "code": _code_label(x["src_code"]),
+                "slug": x["src_code"],
+                "src_num": x["src_art_num"],
+                "src_id": x["src_art_id"],
+                "tgt_code": _code_label(x["tgt_code"]),
+                "tgt_num": x["tgt_art_num"],
+                "tgt_id": x.get("tgt_art_id", ""),
+                "blame_act": x.get("abrogating_act", ""),
+                "age_years": "",
+                "title": f"[Préventif {bdate}] Art. {x['src_art_num']} → {x['tgt_art_num']} va casser (ABROGE_DIFF sans mise à jour)",
+                "detail": x["snippet"] + act_note,
+                "badge": "upcoming · FUTUR DÉCRET ZOMBIE" if is_od else "upcoming · FUTURE RUPTURE DE LIEN",
+            })
+
+        for x in m2.get("vdiff_broken_refs", []):
+            dd = "date différée (décret)" if x.get("date_debut") == "2222-02-22" else x.get("date_debut", "?")
+            act_note = f" · Texte futur : {x['source_act']}" if x.get("source_act") else ""
+            records.append({
+                "fam": "upcoming",
+                "kind": "UPCOMING_VIGUEUR_DIFF_BROKEN_REF",
+                "proof": "préventif upcoming",
+                "sev": "HAUTE",
+                "code": _code_label(x["src_code"]),
+                "slug": x["src_code"],
+                "src_num": x["src_art_num"],
+                "src_id": x["src_art_id"],
+                "tgt_code": _code_label(x["tgt_code"]),
+                "tgt_num": x["tgt_art_num"],
+                "tgt_id": "",
+                "blame_act": x.get("source_act", ""),
+                "age_years": "",
+                "title": f"[VIGUEUR_DIFF {dd}] Art. {x['src_art_num']} pointe déjà vers {x['tgt_art_num']} ({x['tgt_etat']} {x['tgt_date_fin']})",
+                "detail": x["snippet"] + act_note,
+                "badge": "upcoming · VIGUEUR_DIFF LIEN MORT",
+            })
+
+        for x in m2.get("vdiff_quality_faults", []):
+            dd = "date différée (décret)" if x.get("date_debut") == "2222-02-22" else x.get("date_debut", "?")
+            act_note = f" · Texte futur : {x['source_act']}" if x.get("source_act") else ""
+            records.append({
+                "fam": "upcoming",
+                "kind": x["kind"],
+                "proof": "préventif upcoming",
+                "sev": "MOYENNE" if "DEFUNCT" in x["kind"] else "FAIBLE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": dd,
+                "tgt_id": "",
+                "blame_act": x.get("source_act", ""),
+                "age_years": "",
+                "title": f"[VIGUEUR_DIFF {dd}] Art. {x['art_num']} — {x['detail']}",
+                "detail": x["snippet"] + act_note,
+                "badge": f"upcoming · {x['kind'].replace('UPCOMING_', '')}",
+            })
+
+    # 7. Famille `missing_decree` : Baromètre officiel Assemblée nationale × LEGI + Articles gelés 2222-02-22
+    if baro_data:
+        for x in baro_data.get("confirmed_active_gt2_items", []):
+            age_y = x.get("age_years")
+            age_str = f"{age_y:.1f} ans" if isinstance(age_y, (int, float)) else "?"
+            obs = f" · Obs. : {x['observations']}" if x.get("observations") else ""
+            records.append({
+                "fam": "missing_decree",
+                "kind": "BAROMETRE_DECRET_MANQUANT",
+                "proof": "baromètre AN × LEGI",
+                "sev": "HAUTE" if (age_y or 0) >= 5.0 else "MOYENNE",
+                "code": _code_label(x["matched_code"]),
+                "slug": x["matched_code"],
+                "src_num": x["matched_art_num"],
+                "src_id": x["matched_art_id"],
+                "tgt_code": "Loi promulguée",
+                "tgt_num": x.get("date_loi", ""),
+                "tgt_id": "",
+                "loi_id": x.get("loi_id", ""),
+                "blame_act": x.get("titre_loi", "")[:120],
+                "age_years": age_y if age_y is not None else "",
+                "title": f"Art. {x['matched_art_num']} — Décret en attente depuis {age_str} ({x.get('date_loi', '?')})",
+                "detail": f"{x.get('objet') or '(objet non précisé)'} · Loi : {x.get('titre_loi', '')[:140]}{obs}",
+                "badge": "missing_decree · DÉCRET MANQUANT (VIGUEUR)",
+            })
+
+        for x in baro_data.get("confirmed_dead_items", []):
+            age_y = x.get("age_years")
+            records.append({
+                "fam": "missing_decree",
+                "kind": "BAROMETRE_OBSOLETE_ABROGE",
+                "proof": "baromètre AN × LEGI",
+                "sev": "FAIBLE",
+                "code": _code_label(x["matched_code"]),
+                "slug": x["matched_code"],
+                "src_num": x["matched_art_num"],
+                "src_id": "",
+                "tgt_code": "",
+                "tgt_num": f"{x['confirmed_dead_etat']} {x.get('confirmed_dead_date', '')}",
+                "tgt_id": "",
+                "loi_id": x.get("loi_id", ""),
+                "blame_act": x.get("titre_loi", "")[:120],
+                "age_years": age_y if age_y is not None else "",
+                "title": f"[Échéancier obsolète] Art. {x['matched_art_num']} affiché « en attente » alors qu'il est {x['confirmed_dead_etat']} ({x.get('confirmed_dead_date', '?')})",
+                "detail": f"Mesure du baromètre jamais basculée en « sans objet » : {x.get('objet', '')[:160]} · Loi : {x.get('titre_loi', '')[:120]}",
+                "badge": f"missing_decree · SUIVI OBSOLÈTE ({x['confirmed_dead_etat']})",
+            })
+
+    if frozen_data:
+        for x in frozen_data.get("items", []):
+            oy = x.get("origin_year") or 0
+            yf = x.get("years_frozen") or 0
+            if oy < 2000 or yf < 2:
+                continue
+            records.append({
+                "fam": "missing_decree",
+                "kind": "FROZEN_2222",
+                "proof": "gelé LEGI 2222-02-22",
+                "sev": "HAUTE" if (x.get("is_legislative") and yf >= 5) else "MOYENNE",
+                "code": _code_label(x["code_slug"]),
+                "slug": x["code_slug"],
+                "src_num": x["art_num"],
+                "src_id": x["art_id"],
+                "tgt_code": "",
+                "tgt_num": f"gelé depuis {oy} ({yf} ans)",
+                "tgt_id": "",
+                "blame_act": x.get("source_act", ""),
+                "age_years": yf,
+                "title": f"[Gelé 2222-02-22 · {yf} ans] Art. {x['art_num']} jamais entré en vigueur ({x.get('reason', '')})",
+                "detail": f"{x.get('snippet', '')} · Acte d'origine : {x.get('source_act', '?')}",
+                "badge": f"missing_decree · GELÉ 2222-02-22 ({oy})",
             })
 
     by_fam = Counter(r["fam"] for r in records)
@@ -299,11 +512,103 @@ def build_linter_dashboard(
 
     # Export CSV ouvert complet (`data/linter_faults.csv`)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
-    csv_fields = ["fam", "kind", "proof", "sev", "slug", "code", "src_num", "src_id", "tgt_code", "tgt_num", "tgt_id", "title", "detail"]
+    csv_fields = ["fam", "kind", "proof", "sev", "slug", "code", "src_num", "src_id", "tgt_code", "tgt_num", "tgt_id", "blame_act", "age_years", "title", "detail"]
     with out_csv.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=csv_fields, extrasaction="ignore")
         w.writeheader()
         w.writerows(records)
+
+    # Export synthèse ouverte des 3 modules avancés (`data/advanced_audit_summary.json`)
+    if adv_data:
+        adv_summary = {
+            "generated_at": adv_data.get("generated_at", ""),
+            "snapshot_date": adv_data.get("snapshot_date", ""),
+            "cycles_stats": (adv_data.get("module1_cycles") or {}).get("stats", {}),
+            "dead_code_count": (adv_data.get("module1_dead_code") or {}).get("count", 0),
+            "dead_code_by_kind": (adv_data.get("module1_dead_code") or {}).get("by_kind", {}),
+            "upcoming_stats": (adv_data.get("module2_upcoming") or {}).get("stats", {}),
+            "git_blame_stats": (adv_data.get("module3_git_blame") or {}).get("stats", {}),
+            "top_offending_acts": (adv_data.get("module3_git_blame") or {}).get("top_offending_acts", [])[:20],
+            "timeline_by_year": (adv_data.get("module3_git_blame") or {}).get("timeline_by_year", []),
+            "barometre_stats": {
+                "lois_total": baro_data.get("lois_total", 0),
+                "mesures_total": baro_data.get("mesures_total", 0),
+                "pending_total": baro_data.get("pending_total", 0),
+                "pending_gt_2y": baro_data.get("pending_gt_2y", 0),
+                "pending_gt_5y": baro_data.get("pending_gt_5y", 0),
+                "confirmed_active_gt2": baro_data.get("confirmed_active_gt2", 0),
+                "confirmed_active_gt5": baro_data.get("confirmed_active_gt5", 0),
+                "codified_confirmed_abroge": baro_data.get("codified_confirmed_abroge", 0),
+                "frozen_2222_total": frozen_data.get("total_frozen_2222", 0),
+                "frozen_2222_gt_2y": frozen_data.get("frozen_gt_2y", 0),
+            } if baro_data else {},
+        }
+        out_adv_summary.parent.mkdir(parents=True, exist_ok=True)
+        out_adv_summary.write_text(json.dumps(adv_summary, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # Panneau HTML Archéologie git blame + Graphe & Upcoming
+    m1_stats = (adv_data.get("module1_cycles") or {}).get("stats", {})
+    m1_dc = (adv_data.get("module1_dead_code") or {}).get("count", 0)
+    m2_stats = (adv_data.get("module2_upcoming") or {}).get("stats", {})
+    m3_stats = (adv_data.get("module3_git_blame") or {}).get("stats", {})
+    top_acts = (adv_data.get("module3_git_blame") or {}).get("top_offending_acts", [])[:8]
+    max_act = top_acts[0]["broken_links_created"] if top_acts else 1
+    blame_bars_html = "\n".join(
+        f'<div class="bar-row"><span class="bar-lbl" title="{a["sample_label"]}">{a["act_key"][:34]}</span>'
+        f'<div class="bar-track"><div class="bar-fill" style="width:{a["broken_links_created"]*100/max_act:.1f}%;background:linear-gradient(90deg,#b91c1c,#f97316)"></div></div>'
+        f'<span class="bar-val">{a["broken_links_created"]}</span></div>'
+        for a in top_acts
+    )
+    adv_panels_html = ""
+    if adv_data:
+        adv_panels_html = f"""
+  <div class="grid2">
+    <div class="panel">
+      <h3>Archéologie (« git blame ») — Top 8 textes sources de liens cassés</h3>
+      {blame_bars_html}
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0">
+        <b>{m3_stats.get('attribution_rate_pct', 0)} %</b> attribués à leur acte exact ({m3_stats.get('distinct_offending_acts', 0)} textes) ·
+        Âge moyen : <b>{m3_stats.get('mean_bug_age_years', 0)} ans</b> (médiane {m3_stats.get('median_bug_age_years', 0)} ans · {m3_stats.get('bugs_older_than_10y', 0):,} bugs &gt; 10 ans)
+      </p>
+    </div>
+    <div class="panel">
+      <h3>Audit préventif « upcoming » &amp; Graphe des renvois (<code>legalis</code> / <code>houritsu</code>)</h3>
+      <div style="font-size:13px;line-height:1.75;color:#1e293b">
+        <div>⏳ <b>Branche <code>upcoming</code></b> : <b>{m2_stats.get('vigueur_diff_scanned', 0):,}</b> <code>VIGUEUR_DIFF</code> &amp; <b>{m2_stats.get('abroge_diff_scanned', 0):,}</b> <code>ABROGE_DIFF</code> scannés</div>
+        <div>🚨 <b>{m2_stats.get('upcoming_link_breaks', 0)}</b> ruptures futures programmées (dont <b>{m2_stats.get('upcoming_orphan_decrees', 0)}</b> futurs décrets zombies) · <b>{m2_stats.get('upcoming_vdiff_broken_refs', 0)}</b> liens déjà morts en <code>VIGUEUR_DIFF</code> · <b>{m2_stats.get('upcoming_vdiff_quality_faults', 0)}</b> défauts qualité futurs</div>
+        <div>🕸️ <b>Graphe actif</b> : <b>{m1_stats.get('nodes_with_out_edges', 0):,}</b> nœuds · <b>{m1_stats.get('total_active_edges', 0):,}</b> liens · <b>{m1_stats.get('total_sccs', 0):,}</b> cycles SCC · <b>{m1_stats.get('strict_circular_definitions_2', 0)}</b> définitions mutuelles strictes</div>
+        <div>🪦 <b>Dead code législatif</b> : <b>{m1_dc}</b> dispositions temporaires/expérimentales expirées (≤ 2023) encore en <code>VIGUEUR</code></div>
+      </div>
+    </div>
+  </div>"""
+    if baro_data:
+        top_laws = baro_data.get("top_pending_laws_gt2y", [])[:6]
+        max_l = top_laws[0]["missing_count"] if top_laws else 1
+        law_bars_html = "\n".join(
+            f'<div class="bar-row"><span class="bar-lbl" title="{l["titre"]}">{l["date_loi"][:4]} · {l["titre"][:30]}</span>'
+            f'<div class="bar-track"><div class="bar-fill" style="width:{l["missing_count"]*100/max_l:.1f}%;background:linear-gradient(90deg,#be185d,#ec4899)"></div></div>'
+            f'<span class="bar-val">{l["missing_count"]}/{l["total_expected"]}</span></div>'
+            for l in top_laws
+        )
+        adv_panels_html += f"""
+  <div class="grid2">
+    <div class="panel">
+      <h3>Décrets manquants — Top 6 lois (≥ 2 ans, Baromètre AN)</h3>
+      {law_bars_html}
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0">
+        Source : <b>Baromètre officiel Assemblée nationale / LexImpact / DILA</b> (au 3 déc. 2026 · {baro_data.get('lois_total', 0):,} lois, {baro_data.get('mesures_total', 0):,} mesures).
+      </p>
+    </div>
+    <div class="panel">
+      <h3>Croisement Baromètre AN × LEGI <code>VIGUEUR</code> &amp; Lois gelées (<code>2222-02-22</code>)</h3>
+      <div style="font-size:13px;line-height:1.75;color:#1e293b">
+        <div>📜 <b>{baro_data.get('pending_total', 0):,}</b> décrets officiellement « en attente d'application » (<b>{baro_data.get('pending_gt_2y', 0):,}</b> ≥ 2 ans · <b>{baro_data.get('pending_gt_5y', 0):,}</b> ≥ 5 ans)</div>
+        <div>✅ <b>{baro_data.get('confirmed_active_gt2', 0)}</b> articles codifiés confirmés <b>toujours en <code>VIGUEUR</code></b> sans décret depuis ≥ 2 ans (<b>{baro_data.get('confirmed_active_gt5', 0)}</b> depuis ≥ 5 ans)</div>
+        <div>🧹 <b>{baro_data.get('codified_confirmed_abroge', 0)}</b> mesures du baromètre encore « en attente » dont l'article LEGI est déjà <b>abrogé</b> (échéancier non basculé en « sans objet »)</div>
+        <div>❄️ <b>{frozen_data.get('total_frozen_2222', 0)}</b> articles gelés au <code>2222-02-22</code> dans LEGI (dont <b>{frozen_data.get('frozen_gt_2y', 0)}</b> depuis ≥ 2 ans) · <i>Note : vérifier ponctuellement les lois anciennes dont un décret a pu paraître sans rattachement dans l'échéancier.</i></div>
+      </div>
+    </div>
+  </div>"""
 
     data_json = json.dumps(records, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     today = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -362,6 +667,8 @@ def build_linter_dashboard(
   .b-outdated {{ background:#ccfbf1; color:var(--teal); }}
   .b-numbering {{ background:#dbeafe; color:var(--blue); }}
   .b-wording {{ background:#fef3c7; color:var(--amber); }}
+  .b-upcoming {{ background:#ffedd5; color:#c2410c; }}
+  .b-missing_decree {{ background:#fce7f3; color:#be185d; }}
   .tag {{ display:inline-block; padding:2px 7px; margin:1px 3px 1px 0; border-radius:4px; background:#e2e8f0; font-size:11px; color:#334155; }}
   .card {{ background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:10px; }}
   .card-head {{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }}
@@ -409,21 +716,27 @@ def build_linter_dashboard(
       <p style="font-size:12px;color:var(--muted);margin:10px 0 0">Hors contextes historiques (« ancien », « remplacé par », « antérieurement au »…) · Export brut : <code>data/linter_faults.csv</code></p>
     </div>
   </div>
+  {adv_panels_html}
   <div class="filters">
-    <input id="q" type="search" placeholder="Rechercher un article (ex. L. 4161-1, L. 622-19, DIRECCTE, RSI, de de)..." />
+    <input id="q" type="search" placeholder="Rechercher un article, un texte blame (ex. 2007-329, 2025-1247, DIRECCTE, de de)..." />
     <select id="fFam">
-      <option value="">Toutes les 5 familles</option>
+      <option value="">Toutes les familles (7)</option>
       <option value="logic">logic — Désynchronisations loi/décret certifiées Opus 5.5 ({by_fam.get('logic',0)})</option>
-      <option value="reference">reference — Décrets zombies &amp; pointeurs morts ({by_fam.get('reference',0):,})</option>
-      <option value="outdated">outdated — Institutions supprimées &amp; francs ({by_fam.get('outdated',0)})</option>
+      <option value="reference">reference — Décrets zombies, pointeurs morts &amp; cycles ({by_fam.get('reference',0):,})</option>
+      <option value="outdated">outdated — Institutions supprimées, francs &amp; dead code expiré ({by_fam.get('outdated',0)})</option>
       <option value="numbering">numbering — Doublons / sauts de subdivisions ({by_fam.get('numbering',0)})</option>
       <option value="wording">wording — Mots doublés &amp; guillemets ({by_fam.get('wording',0)})</option>
+      <option value="upcoming">upcoming — Audit préventif VIGUEUR_DIFF / ABROGE_DIFF ({by_fam.get('upcoming',0)})</option>
+      <option value="missing_decree">missing_decree — Décrets manquants (Baromètre AN × LEGI) &amp; gelés 2222 ({by_fam.get('missing_decree',0)})</option>
     </select>
     <select id="fCode"><option value="">Tous les codes ({len(by_code)})</option></select>
     <select id="fProof">
       <option value="">Tous niveaux de preuve</option>
       <option value="certifié Opus 5.5">Certifié Opus 5.5 (contre-expertise)</option>
       <option value="prouvé statique">Prouvé statique (0 €)</option>
+      <option value="préventif upcoming">Préventif upcoming (0 €)</option>
+      <option value="baromètre AN × LEGI">Baromètre AN × LEGI (officiel)</option>
+      <option value="gelé LEGI 2222-02-22">Gelé LEGI 2222-02-22 (officiel)</option>
       <option value="mécanique">Mécanique (0 €)</option>
     </select>
     <select id="fSev">
@@ -461,13 +774,17 @@ function renderKpis(rows) {{
   const cO = rows.filter(r => r.fam === 'outdated').length;
   const cN = rows.filter(r => r.fam === 'numbering').length;
   const cW = rows.filter(r => r.fam === 'wording').length;
+  const cU = rows.filter(r => r.fam === 'upcoming').length;
+  const cM = rows.filter(r => r.fam === 'missing_decree').length;
   document.getElementById('kpis').innerHTML = `
     <div class="kpi"><div class="lbl">Anomalies affichées</div><div class="val">${{rows.length.toLocaleString('fr-FR')}}</div></div>
     <div class="kpi"><div class="lbl">logic (Opus 5.5)</div><div class="val" style="color:var(--purple)">${{cL}}</div></div>
-    <div class="kpi"><div class="lbl">reference (renvois)</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
-    <div class="kpi"><div class="lbl">outdated (institutions/Fr)</div><div class="val" style="color:var(--teal)">${{cO}}</div></div>
+    <div class="kpi"><div class="lbl">reference (renvois/cycles)</div><div class="val" style="color:var(--red)">${{cR.toLocaleString('fr-FR')}}</div></div>
+    <div class="kpi"><div class="lbl">outdated (inst./dead code)</div><div class="val" style="color:var(--teal)">${{cO}}</div></div>
     <div class="kpi"><div class="lbl">numbering (I → III)</div><div class="val" style="color:var(--blue)">${{cN}}</div></div>
     <div class="kpi"><div class="lbl">wording (coquilles)</div><div class="val" style="color:var(--amber)">${{cW}}</div></div>
+    <div class="kpi"><div class="lbl">upcoming (préventif)</div><div class="val" style="color:#c2410c">${{cU}}</div></div>
+    <div class="kpi"><div class="lbl">missing_decree (AN×LEGI)</div><div class="val" style="color:#be185d">${{cM}}</div></div>
   `;
 }}
 
@@ -495,6 +812,7 @@ function render() {{
       <div class="links">
         ${{r.src_id ? `<a href="${{legiUrl(r.src_id)}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.src_num)}} sur Légifrance</a>` : ''}}
         ${{r.tgt_id ? `<a href="${{legiUrl(r.tgt_id)}}" target="_blank" rel="noopener">↗ Voir ${{esc(r.tgt_num)}} sur Légifrance</a>` : ''}}
+        ${{r.loi_id ? `<a href="https://www.legifrance.gouv.fr/jorf/id/${{encodeURIComponent(r.loi_id)}}" target="_blank" rel="noopener">↗ Voir la loi (${{esc(r.loi_id)}}) sur Légifrance</a>` : ''}}
       </div>
     </div>
   `).join('');
@@ -511,7 +829,7 @@ function applyFilters() {{
     (!c || r.code === c) &&
     (!pr || r.proof === pr) &&
     (!sv || r.sev === sv) &&
-    (!q || (r.title + ' ' + r.detail + ' ' + r.code + ' ' + r.src_num + ' ' + r.tgt_num + ' ' + r.tgt_code + ' ' + r.badge).toLowerCase().includes(q))
+    (!q || (r.title + ' ' + r.detail + ' ' + r.code + ' ' + r.src_num + ' ' + r.tgt_num + ' ' + r.tgt_code + ' ' + r.badge + ' ' + (r.blame_act||'')).toLowerCase().includes(q))
   );
   page = 1;
   renderKpis(filtered);

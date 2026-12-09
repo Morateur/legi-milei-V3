@@ -1,23 +1,31 @@
 {
-  "updated_at": "2026-12-09 07:01:16",
+  "updated_at": "2026-12-09 08:50:15",
   "codes_scanned": 69,
   "vigueur_articles_scanned": 159121,
-  "total_faults": 3486,
+  "total_faults": 4698,
   "by_family": {
     "logic": 27,
-    "outdated": 136,
+    "outdated": 149,
     "numbering": 89,
     "wording": 102,
-    "reference": 3132
+    "reference": 3137,
+    "upcoming": 605,
+    "missing_decree": 589
   },
   "by_kind": {
     "DANGLING_ABROGE": 2391,
+    "UPCOMING_LINK_BREAK": 463,
     "ORPHAN_DECREE": 462,
+    "BAROMETRE_DECRET_MANQUANT": 429,
     "SUBDIV_INEXISTANTE": 240,
+    "BAROMETRE_OBSOLETE_ABROGE": 124,
+    "UPCOMING_VIGUEUR_DIFF_BROKEN_REF": 97,
     "DUPLICATE_WORD": 74,
     "SKIPPED_SUBDIVISION": 71,
     "INST_DIRECCTE": 40,
     "SUBDIV_ABROGEE": 39,
+    "FROZEN_2222": 36,
+    "UPCOMING_ORPHAN_DECREE": 32,
     "UNBALANCED_GUILLEMETS": 28,
     "DRIFT_CERTIFIE": 26,
     "INST_RSI": 21,
@@ -25,15 +33,16 @@
     "INST_TGI": 15,
     "INST_CSA": 12,
     "INST_TI": 11,
+    "EXPIRED_TEMPORARY_RULE": 10,
+    "UPCOMING_DUPLICATE_WORD": 10,
     "INST_CEE": 9,
     "INST_DRIRE": 7,
     "INST_POLE_EMPLOI": 6,
     "FRANCS": 5,
+    "CIRCULAR_DEFINITION": 5,
     "INST_ONCFS": 4,
     "INST_ASSEDIC": 3,
-    "INST_DDASS": 2,
-    "QUALIFICATION_CONFLIT": 1,
-    "INST_COB": 1
+    "INST_DDASS": 2
   },
   "top_defunct_institutions": [
     [
@@ -88,63 +97,63 @@
   "top_codes": [
     [
       "Code de la sécurité sociale",
-      514
+      699
     ],
     [
       "Code de la santé publique",
-      317
+      407
     ],
     [
       "Code rural et de la pêche maritime",
-      310
+      346
     ],
     [
       "Code du travail",
-      304
+      338
     ],
     [
       "Code de la construction et de l'habitation",
-      187
-    ],
-    [
-      "Code général des collectivités territoriales",
-      179
-    ],
-    [
-      "Code de commerce",
-      176
-    ],
-    [
-      "Code monétaire et financier",
-      139
-    ],
-    [
-      "Code de l'action sociale et des familles",
-      136
-    ],
-    [
-      "Code de l'environnement",
-      125
-    ],
-    [
-      "Code de l'énergie",
-      84
-    ],
-    [
-      "Code des transports",
-      82
-    ],
-    [
-      "Code de l'éducation",
-      75
-    ],
-    [
-      "Code des assurances",
-      67
+      247
     ],
     [
       "Code général des impôts, annexe III",
-      62
+      210
+    ],
+    [
+      "Code général des collectivités territoriales",
+      208
+    ],
+    [
+      "Code de commerce",
+      194
+    ],
+    [
+      "Code de l'action sociale et des familles",
+      163
+    ],
+    [
+      "Code monétaire et financier",
+      157
+    ],
+    [
+      "Code de l'environnement",
+      151
+    ],
+    [
+      "Code général des impôts, annexe II",
+      146
+    ],
+    [
+      "Code général des impôts, annexe IV",
+      146
+    ],
+    [
+      "Code des transports",
+      110
+    ],
+    [
+      "Code de l'énergie",
+      108
     ]
   ]
 }

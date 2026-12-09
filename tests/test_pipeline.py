@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from pipeline import codes as _codes
 from pipeline import db, diff_v1, extractor, orchestrator, planner, prompting, reporting, requalify
-from scripts import audit_coherence, audit_jurisprudence, legi_axioms_analyzer, legi_linter, legi_logic_auditor, prove_code_travail, prove_french_law
+from scripts import audit_coherence, audit_jurisprudence, build_linter_dashboard, legi_advanced_audit, legi_axioms_analyzer, legi_linter, legi_logic_auditor, prove_code_travail, prove_french_law
 from pipeline.config import resolve_model
 from pipeline.providers.base import BatchItem, BatchJobInfo, LLMResponse, extract_json
 from pipeline.providers.claude import ClaudeProvider
@@ -564,6 +564,143 @@ class TestLegiMileiV2(unittest.TestCase):
         self.assertIn("theorem sante_r6152_942_gap_6mois", res_all["lean4_source"])
         self.assertIn("theorem cgct_indemnite_elus_gap_100eur", res_all["lean4_source"])
         self.assertIn("theorem transports_r3211_27_gap_12tonnes", res_all["lean4_source"])
+
+    def test_advanced_audit_cycles_deadcode_upcoming_blame(self):
+        arts = [
+            # Cycle strict de définitions A <-> B
+            {"code_slug": "code_environnement", "art_id": "C1", "num": "R214-1", "norm_num": "R214-1",
+             "date_debut": "2020-01-01",
+             "text": "Pour un ouvrage au sens de l'article R. 562-1 du présent code, la protection est calculée.",
+             "paragraphs": []},
+            {"code_slug": "code_environnement", "art_id": "C2", "num": "R562-1", "norm_num": "R562-1",
+             "date_debut": "2020-01-01",
+             "text": "Le périmètre tient compte de la protection au sens de l'article R. 214-1 du présent code.",
+             "paragraphs": []},
+            # Dead code législatif (expérimentation expirée)
+            {"code_slug": "code_commerce", "art_id": "D1", "num": "L410-6", "norm_num": "L410-6",
+             "date_debut": "2026-01-01",
+             "text": "A titre expérimental et pour une durée de cinq ans à compter du 1er juillet 2017, un bouclier qualité prix est instauré.",
+             "paragraphs": []},
+            # Article VIGUEUR qui cite un ABROGE_DIFF futur (bombe à retardement)
+            {"code_slug": "code_travail", "art_id": "U1", "num": "R5221-5", "norm_num": "R5221-5",
+             "date_debut": "2024-01-01",
+             "text": "L'autorisation de travail mentionnée à l'article L. 5221-9 du présent code est délivrée par le préfet.",
+             "paragraphs": []},
+            {"code_slug": "code_travail", "art_id": "U2", "num": "L5221-9", "norm_num": "L5221-9",
+             "date_debut": "2020-01-01",
+             "text": "Une autorisation spécifique est exigée.",
+             "paragraphs": []},
+        ]
+        slugs = {a["code_slug"] for a in arts}
+        (fp, rp, ctp), a2s = audit_jurisprudence.build_code_alias_matcher(slugs)
+        prefixed = {"code_environnement", "code_commerce", "code_travail"}
+
+        # 1A. Cycles
+        cyc = legi_advanced_audit.detect_circular_references(
+            arts, forward_pat=fp, reverse_pat=rp, code_tail_pat=ctp, alias_to_slug=a2s, prefixed_codes=prefixed
+        )
+        self.assertEqual(cyc["stats"]["strict_circular_definitions_2"], 1)
+
+        # 1B. Dead code expiré
+        dc = legi_advanced_audit.detect_expired_temporary_provisions(arts, max_expiry_year=2023)
+        self.assertEqual(len(dc), 1)
+        self.assertEqual(dc[0]["kind"], "EXPIRED_EXPERIMENTATION")
+        self.assertEqual(dc[0]["expired_year"], 2022)
+
+        # 2. Upcoming (VIGUEUR_DIFF + ABROGE_DIFF)
+        tcache = {
+            "vigueur_diff": [
+                {"code_slug": "code_commerce", "art_id": "VD1", "num": "L225-28", "norm_num": "L225-28",
+                 "date_debut": "2027-01-01", "source_act": "Ordonnance n° 2025-999",
+                 "text": "Les élections prévues à l'article L. 423-2 du code du travail sont organisées de de façon libre.",
+                 "paragraphs": []}
+            ],
+            "abroge_diff": [
+                {"code_slug": "code_travail", "art_id": "U2", "num": "L5221-9", "norm_num": "L5221-9",
+                 "date_debut": "2020-01-01", "date_fin": "2027-01-01",
+                 "blame": {"label": "LOI n° 2026-100 du 1er mars 2026 - art. 4"}}
+            ],
+            "dead_all": {"code_travail": {"L423-2": ["ABROGE", "2008-05-01"]}},
+            "dead_blame": {
+                "code_travail::L423-2": {
+                    "art_id": "LEGIARTI000006649999", "etat": "ABROGE", "date_fin": "2008-05-01",
+                    "blame": {"nature": "ORDONNANCE", "numtexte": "2007-329", "datesignatexte": "2007-03-12",
+                              "label": "Ordonnance n°2007-329 du 12 mars 2007 - art. 12"}
+                }
+            },
+        }
+        up = legi_advanced_audit.run_upcoming_audit(
+            arts, tcache, forward_pat=fp, reverse_pat=rp, code_tail_pat=ctp, alias_to_slug=a2s, prefixed_codes=prefixed
+        )
+        self.assertEqual(up["stats"]["upcoming_link_breaks"], 1)
+        self.assertEqual(up["stats"]["upcoming_orphan_decrees"], 1)
+        self.assertEqual(up["stats"]["upcoming_vdiff_broken_refs"], 1)
+        self.assertEqual(up["stats"]["upcoming_vdiff_quality_faults"], 1)
+
+        # 3. Git blame archéologie
+        fake_linter = {
+            "dangling_ref_abroge": [
+                {"src_code": "code_commerce", "src_art_id": "S1", "src_art_num": "L225-28",
+                 "tgt_code": "code_travail", "tgt_art_num": "L. 423-2", "tgt_norm": "L423-2",
+                 "tgt_etat": "ABROGE", "tgt_date_fin": "2008-05-01", "explicit": True, "snippet": "..."}
+            ],
+            "orphan_decrees": [],
+        }
+        bl = legi_advanced_audit.run_git_blame_archaeology(fake_linter, tcache)
+        self.assertEqual(bl["stats"]["attributed_to_exact_act"], 1)
+        self.assertEqual(bl["top_offending_acts"][0]["act_key"], "ORDONNANCE n° 2007-329 (2007)")
+        self.assertGreater(bl["stats"]["mean_bug_age_years"], 18.0)
+
+    def test_linter_dashboard_integrates_barometre_and_frozen_2222(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = Path(tmp)
+            baro_p = tp / "baro.json"
+            froz_p = tp / "froz.json"
+            baro_p.write_text(json.dumps({
+                "lois_total": 10, "mesures_total": 50, "pending_total": 3,
+                "pending_gt_2y": 2, "pending_gt_5y": 1, "confirmed_active_gt2": 1,
+                "confirmed_active_gt5": 1, "codified_confirmed_abroge": 1,
+                "top_pending_laws_gt2y": [{"date_loi": "2019-03-23", "titre": "Loi Justice", "missing_count": 2, "total_expected": 10}],
+                "confirmed_active_gt2_items": [{
+                    "loi_id": "JORFTEXT000038261631", "date_loi": "2019-03-23", "age_years": 7.7,
+                    "titre_loi": "Loi Justice 2019", "objet": "Seuil jugement sans audience",
+                    "observations": "", "matched_code": "code_org_judiciaire",
+                    "matched_art_num": "L212-5-2", "matched_art_id": "LEGIARTI000038264068",
+                }],
+                "confirmed_dead_items": [{
+                    "loi_id": "JORFTEXT000000000001", "date_loi": "2015-01-01", "age_years": 11.0,
+                    "titre_loi": "Loi ancienne", "objet": "Ancienne mesure",
+                    "matched_code": "code_travail", "matched_art_num": "L999-1",
+                    "confirmed_dead_etat": "ABROGE", "confirmed_dead_date": "2020-01-01",
+                }],
+            }), encoding="utf-8")
+            froz_p.write_text(json.dumps({
+                "piste1_frozen_2222": {
+                    "total_frozen_2222": 1, "frozen_gt_2y": 1,
+                    "items": [{
+                        "code_slug": "code_transports", "art_id": "LEGIARTI000038500000",
+                        "art_num": "L6323-2", "is_legislative": True, "origin_year": 2019,
+                        "years_frozen": 7, "reason": "CONDITION_SUSPENSIVE_LOI",
+                        "source_act": "LOI n°2019-486 du 22 mai 2019", "snippet": "ADP...",
+                    }],
+                }
+            }), encoding="utf-8")
+            res = build_linter_dashboard.build_linter_dashboard(
+                linter_path=tp / "no_lint.json",
+                drift_path=tp / "no_drift.json",
+                logic_path=tp / "no_logic.json",
+                advanced_path=tp / "no_adv.json",
+                barometre_path=baro_p,
+                missing_dec_path=froz_p,
+                out_html=tp / "linter.html",
+                out_summary=tp / "summary.json",
+                out_csv=tp / "faults.csv",
+                out_adv_summary=tp / "adv_sum.json",
+            )
+            self.assertEqual(res["by_family"]["missing_decree"], 3)
+            html_txt = (tp / "linter.html").read_text(encoding="utf-8")
+            self.assertIn("BAROMETRE_DECRET_MANQUANT", (tp / "faults.csv").read_text(encoding="utf-8"))
+            self.assertIn("JORFTEXT000038261631", html_txt)
 
 
 if __name__ == "__main__":

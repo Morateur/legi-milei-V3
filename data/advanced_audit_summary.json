@@ -1,0 +1,475 @@
+{
+  "generated_at": "2026-12-09 08:10:12",
+  "snapshot_date": "2026-11-08",
+  "cycles_stats": {
+    "nodes_with_out_edges": 83409,
+    "total_active_edges": 146040,
+    "total_sccs": 1279,
+    "largest_scc_size": 1581,
+    "total_mutual_pairs": 1841,
+    "strict_circular_definitions_2": 5,
+    "mixed_circular_definitions_2": 38,
+    "strict_circular_definitions_3plus": 1,
+    "cross_code_mutual_dependencies": 34
+  },
+  "dead_code_count": 13,
+  "dead_code_by_kind": {
+    "EXPIRED_TEMPORARY_RULE": 10,
+    "EXPIRED_PARLIAMENT_REPORT": 2,
+    "EXPIRED_EXPERIMENTATION": 1
+  },
+  "upcoming_stats": {
+    "vigueur_diff_scanned": 8032,
+    "abroge_diff_scanned": 5305,
+    "abroge_diff_unreplaced": 3007,
+    "upcoming_link_breaks": 495,
+    "upcoming_orphan_decrees": 32,
+    "upcoming_vdiff_broken_refs": 97,
+    "upcoming_vdiff_quality_faults": 13
+  },
+  "git_blame_stats": {
+    "total_broken_refs_analyzed": 2853,
+    "attributed_to_exact_act": 2751,
+    "attribution_rate_pct": 96.4,
+    "distinct_offending_acts": 684,
+    "mean_bug_age_years": 11.76,
+    "median_bug_age_years": 9.85,
+    "bugs_older_than_10y": 1385,
+    "bugs_older_than_5y": 2073,
+    "by_nature": {
+      "ORDONNANCE": 1040,
+      "DECRET": 898,
+      "LOI": 775,
+      "ARRETE": 17,
+      "LOI_ORGANIQUE": 9,
+      "DECISION": 6,
+      "DELIBERATION": 3,
+      "CODE": 2,
+      "AUTRE": 1
+    }
+  },
+  "top_offending_acts": [
+    {
+      "act_key": "ORDONNANCE n° 2007-329 (2007)",
+      "broken_links_created": 242,
+      "orphan_decrees_created": 7,
+      "codes_impacted_count": 23,
+      "nature": "ORDONNANCE",
+      "date": "2007-03-12",
+      "cidtexte": "JORFTEXT000000465978",
+      "sample_label": "Ordonnance n°2007-329 du 12 mars 2007 - art. 12 (VD) JORF 13 mars 2007 en vigueur au plus tard le 1er mars 2008"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2017-1386 (2017)",
+      "broken_links_created": 88,
+      "orphan_decrees_created": 10,
+      "codes_impacted_count": 15,
+      "nature": "ORDONNANCE",
+      "date": "2017-09-22",
+      "cidtexte": "JORFTEXT000035607348",
+      "sample_label": "Ordonnance n°2017-1386 du 22 septembre 2017 - art. 1"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2000-548 (2000)",
+      "broken_links_created": 71,
+      "orphan_decrees_created": 3,
+      "codes_impacted_count": 8,
+      "nature": "ORDONNANCE",
+      "date": "2999-01-01",
+      "cidtexte": "JORFTEXT000000217229",
+      "sample_label": "Ordonnance 2000-548 2000-06-15 art. 4 I JORF 22 juin 2000"
+    },
+    {
+      "act_key": "LOI n° 2018-771 (2018)",
+      "broken_links_created": 45,
+      "orphan_decrees_created": 12,
+      "codes_impacted_count": 10,
+      "nature": "LOI",
+      "date": "2018-09-05",
+      "cidtexte": "JORFTEXT000037367660",
+      "sample_label": "LOI n°2018-771 du 5 septembre 2018 - art. 37 (V)"
+    },
+    {
+      "act_key": "LOI n° 2026-554 (2026)",
+      "broken_links_created": 41,
+      "orphan_decrees_created": 38,
+      "codes_impacted_count": 3,
+      "nature": "LOI",
+      "date": "2026-06-29",
+      "cidtexte": "JORFTEXT000054340720",
+      "sample_label": "LOI n°2026-554 du 29 juin 2026 - art. 7"
+    },
+    {
+      "act_key": "DECRET n° 2019-873 (2019)",
+      "broken_links_created": 36,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 5,
+      "nature": "DECRET",
+      "date": "2019-08-21",
+      "cidtexte": "JORFTEXT000038947944",
+      "sample_label": "Décret n°2019-873 du 21 août 2019 - art. 5"
+    },
+    {
+      "act_key": "DECRET n° 2025-1428 (2025)",
+      "broken_links_created": 35,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 6,
+      "nature": "DECRET",
+      "date": "2025-12-30",
+      "cidtexte": "JORFTEXT000053229225",
+      "sample_label": "Décret n°2025-1428 du 30 décembre 2025 - art. 1"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2021-1843 (2021)",
+      "broken_links_created": 33,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 6,
+      "nature": "ORDONNANCE",
+      "date": "2021-12-22",
+      "cidtexte": "JORFTEXT000044590225",
+      "sample_label": "Ordonnance n°2021-1843 du 22 décembre 2021 - art. 10"
+    },
+    {
+      "act_key": "DECRET n° 2008-244 (2008)",
+      "broken_links_created": 27,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 9,
+      "nature": "DECRET",
+      "date": "2008-03-07",
+      "cidtexte": "JORFTEXT000018254394",
+      "sample_label": "Décret n°2008-244 du 7 mars 2008 - art. 9 (V)"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2023-1210 (2023)",
+      "broken_links_created": 27,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 8,
+      "nature": "ORDONNANCE",
+      "date": "2023-12-20",
+      "cidtexte": "JORFTEXT000048603839",
+      "sample_label": "Ordonnance n°2023-1210 du 20 décembre 2023 - art. 25"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2015-899 (2015)",
+      "broken_links_created": 24,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 6,
+      "nature": "ORDONNANCE",
+      "date": "2015-07-23",
+      "cidtexte": "JORFTEXT000030920376",
+      "sample_label": "ORDONNANCE n°2015-899 du 23 juillet 2015 - art. 101"
+    },
+    {
+      "act_key": "LOI n° 2026-403 (2026)",
+      "broken_links_created": 23,
+      "orphan_decrees_created": 18,
+      "codes_impacted_count": 11,
+      "nature": "LOI",
+      "date": "2026-05-26",
+      "cidtexte": "JORFTEXT000054131304",
+      "sample_label": "LOI n°2026-403 du 26 mai 2026 - art. 5 (V)"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2010-1307 (2010)",
+      "broken_links_created": 23,
+      "orphan_decrees_created": 5,
+      "codes_impacted_count": 9,
+      "nature": "ORDONNANCE",
+      "date": "2010-10-28",
+      "cidtexte": "JORFTEXT000022990793",
+      "sample_label": "Ordonnance n° 2010-1307 du 28 octobre 2010 - art. 7"
+    },
+    {
+      "act_key": "DECRET n° 2023-1008 (2023)",
+      "broken_links_created": 23,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 13,
+      "nature": "DECRET",
+      "date": "2023-10-31",
+      "cidtexte": "JORFTEXT000048313483",
+      "sample_label": "Décret n°2023-1008 du 31 octobre 2023 - art. 5 (V)"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2019-770 (2019)",
+      "broken_links_created": 23,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 4,
+      "nature": "ORDONNANCE",
+      "date": "2019-07-17",
+      "cidtexte": "JORFTEXT000038812074",
+      "sample_label": "Ordonnance n°2019-770 du 17 juillet 2019 - art. 2 (VD)"
+    },
+    {
+      "act_key": "LOI n° 2015-1702 (2015)",
+      "broken_links_created": 22,
+      "orphan_decrees_created": 2,
+      "codes_impacted_count": 8,
+      "nature": "LOI",
+      "date": "2015-12-21",
+      "cidtexte": "JORFTEXT000031663208",
+      "sample_label": "LOI n°2015-1702 du 21 décembre 2015 - art. 59"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2022-414 (2022)",
+      "broken_links_created": 22,
+      "orphan_decrees_created": 20,
+      "codes_impacted_count": 2,
+      "nature": "ORDONNANCE",
+      "date": "2022-03-23",
+      "cidtexte": "JORFTEXT000045398547",
+      "sample_label": "Ordonnance n°2022-414 du 23 mars 2022 - art. 3"
+    },
+    {
+      "act_key": "DECRET n° 2013-463 (2013)",
+      "broken_links_created": 20,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 11,
+      "nature": "DECRET",
+      "date": "2013-06-03",
+      "cidtexte": "JORFTEXT000027506377",
+      "sample_label": "Décret n°2013-463 du 3 juin 2013 - art. 1"
+    },
+    {
+      "act_key": "ORDONNANCE n° 2020-71 (2020)",
+      "broken_links_created": 20,
+      "orphan_decrees_created": 6,
+      "codes_impacted_count": 7,
+      "nature": "ORDONNANCE",
+      "date": "2020-01-29",
+      "cidtexte": "JORFTEXT000041506557",
+      "sample_label": "Ordonnance n° 2020-71 du 29 janvier 2020 - art. 7"
+    },
+    {
+      "act_key": "DECRET n° 2021-872 (2021)",
+      "broken_links_created": 19,
+      "orphan_decrees_created": 0,
+      "codes_impacted_count": 6,
+      "nature": "DECRET",
+      "date": "2021-06-30",
+      "cidtexte": "JORFTEXT000043808633",
+      "sample_label": "Décret n°2021-872 du 30 juin 2021 - art. 1 (V)"
+    }
+  ],
+  "timeline_by_year": [
+    [
+      "1959",
+      1
+    ],
+    [
+      "1962",
+      1
+    ],
+    [
+      "1965",
+      1
+    ],
+    [
+      "1977",
+      1
+    ],
+    [
+      "1980",
+      4
+    ],
+    [
+      "1982",
+      5
+    ],
+    [
+      "1983",
+      3
+    ],
+    [
+      "1984",
+      1
+    ],
+    [
+      "1985",
+      10
+    ],
+    [
+      "1986",
+      4
+    ],
+    [
+      "1987",
+      1
+    ],
+    [
+      "1988",
+      2
+    ],
+    [
+      "1989",
+      1
+    ],
+    [
+      "1990",
+      5
+    ],
+    [
+      "1991",
+      2
+    ],
+    [
+      "1992",
+      3
+    ],
+    [
+      "1993",
+      4
+    ],
+    [
+      "1994",
+      19
+    ],
+    [
+      "1995",
+      14
+    ],
+    [
+      "1996",
+      27
+    ],
+    [
+      "1997",
+      6
+    ],
+    [
+      "1998",
+      6
+    ],
+    [
+      "1999",
+      11
+    ],
+    [
+      "2000",
+      97
+    ],
+    [
+      "2001",
+      41
+    ],
+    [
+      "2002",
+      14
+    ],
+    [
+      "2003",
+      23
+    ],
+    [
+      "2004",
+      32
+    ],
+    [
+      "2005",
+      34
+    ],
+    [
+      "2006",
+      51
+    ],
+    [
+      "2007",
+      48
+    ],
+    [
+      "2008",
+      321
+    ],
+    [
+      "2009",
+      30
+    ],
+    [
+      "2010",
+      71
+    ],
+    [
+      "2011",
+      87
+    ],
+    [
+      "2012",
+      41
+    ],
+    [
+      "2013",
+      56
+    ],
+    [
+      "2014",
+      68
+    ],
+    [
+      "2015",
+      47
+    ],
+    [
+      "2016",
+      204
+    ],
+    [
+      "2017",
+      115
+    ],
+    [
+      "2018",
+      185
+    ],
+    [
+      "2019",
+      222
+    ],
+    [
+      "2020",
+      57
+    ],
+    [
+      "2021",
+      111
+    ],
+    [
+      "2022",
+      199
+    ],
+    [
+      "2023",
+      137
+    ],
+    [
+      "2024",
+      98
+    ],
+    [
+      "2025",
+      94
+    ],
+    [
+      "2026",
+      232
+    ],
+    [
+      "2027",
+      5
+    ],
+    [
+      "2222",
+      1
+    ]
+  ],
+  "barometre_stats": {
+    "lois_total": 2072,
+    "mesures_total": 15278,
+    "pending_total": 1746,
+    "pending_gt_2y": 1203,
+    "pending_gt_5y": 992,
+    "confirmed_active_gt2": 429,
+    "confirmed_active_gt5": 343,
+    "codified_confirmed_abroge": 124,
+    "frozen_2222_total": 185,
+    "frozen_2222_gt_2y": 37
+  }
+}
