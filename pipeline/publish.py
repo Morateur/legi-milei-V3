@@ -271,6 +271,10 @@ python scripts/audit_coherence.py --input data/classifications_v2.csv --strict
 # Audit de centralité LEGI (graphe de citations externes — contribution @Morateur)
 python scripts/audit_centralite_legi.py --tar extracted/Freemium_legi_global_*.tar.gz --save-index db/legi_centrality_index.json --update-db
 
+# Visas des décrets et arrêtés en vigueur (base légale), puis audit des décrets d'application manquants
+python scripts/visas_legi.py --tar extracted/Freemium_legi_global_*.tar.gz --output db/legi_visas_relations.json
+python scripts/audit_missing_decrees.py --visas db/legi_visas_relations.json
+
 # Audit jurisprudentiel Open Data (CE/CAA + Cour de cassation + Conseil constitutionnel) + API Judilibre (PISTE)
 python scripts/audit_jurisprudence.py --legi-tar extracted/Freemium_legi_global_*.tar.gz --update-db
 python scripts/audit_jurisprudence.py --judilibre --update-db

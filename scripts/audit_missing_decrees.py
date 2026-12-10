@@ -12,6 +12,10 @@ Deux pistes complémentaires :
             `R./D./A.` qui les cite ni numérotation parallèle (`R. X-Y` / `D. X-Y`).
   (Option `--check-tar-liens` : vérifie en plus les balises `<LIEN typelien="APPLICATION">`
    dans l'archive LEGI pour écarter les décrets d'application non codifiés.)
+  (Options `--visas FICHIER` / `--check-tar-visas` : écarte aussi les articles L. VISÉS par au moins un
+   décret en vigueur — « Vu le code …, notamment son article L. … ». C'est là que LEGI porte la base
+   légale des décrets non codifiés : les liens APPLICATION entre articles sont quasi inexistants.
+   Un article visé seulement par des arrêtés reste candidat, avec l'indication `visas_arretes`.)
 """
 from __future__ import annotations
 
@@ -33,6 +37,12 @@ from pipeline.codes import CODES
 from scripts.audit_jurisprudence import build_code_alias_matcher, normalize_art_num, strip_accents_lower
 from scripts.legi_advanced_audit import _extract_article_citations
 from scripts.legi_linter import is_legislative_num, is_regulatory_num
+from scripts.visas_legi import (
+    DEFAULT_OUTPUT as VISAS_DEFAULT_PATH,
+    extract_visa_relations,
+    load_visas_index,
+    save_visa_relations,
+)
 
 VIGUEUR_CACHE_PATH = PROJECT_ROOT / "db" / "legi_vigueur_cache.json"
 TEMPORAL_CACHE_PATH = PROJECT_ROOT / "db" / "legi_temporal_cache.json"
@@ -196,10 +206,13 @@ def scan_codified_l_without_reg(
     vigueur_articles: list[dict],
     *,
     max_date_debut: str = "2024-12-31",
+    visas_index: dict[tuple[str, str], dict] | None = None,
 ) -> dict:
     """
     Repère les articles `L.` en `VIGUEUR` (dans les codes à préfixes L/R/D) qui exigent
     un décret matériellement bloquant sans aucun `R./D./A.` qui les cite ni numérotation parallèle.
+    Si `visas_index` est fourni (voir `scripts/visas_legi.py`), un article visé par au moins un
+    décret en vigueur est aussi considéré comme appliqué.
     """
     all_slugs = {a["code_slug"] for a in vigueur_articles}
     (forward_pat, reverse_pat, code_tail_pat), alias_to_slug = build_code_alias_matcher(all_slugs)
@@ -250,6 +263,7 @@ def scan_codified_l_without_reg(
     candidates: list[dict] = []
     total_l_asking_decree = 0
     total_l_covered_by_reg = 0
+    total_l_covered_by_visas = 0
 
     for a in vigueur_articles:
         sl = a["code_slug"]
@@ -288,6 +302,12 @@ def scan_codified_l_without_reg(
             total_l_covered_by_reg += 1
             continue
 
+        # Vérification 3 (option) : visé par au moins un décret en vigueur (« Vu le code …, notamment son article … »)
+        visa = visas_index.get((sl, nn)) if visas_index is not None else None
+        if visa is not None and visa["decrets"] > 0:
+            total_l_covered_by_visas += 1
+            continue
+
         is_hard_blocker = bool(_HARD_BLOCKER_RE.search(m.group(0)))
         candidates.append({
             "code_slug": sl,
@@ -302,19 +322,28 @@ def scan_codified_l_without_reg(
             "snippet": txt[max(0, s0 - 80) : min(len(txt), e0 + 110)].strip(),
             "has_application_lien": None,  # vérifié par --check-tar-liens
             "application_liens": [],
+            # vérifiés par --visas / --check-tar-visas (None = non vérifié)
+            "visas_decrets": None if visas_index is None else 0,
+            "visas_arretes": None if visas_index is None else (visa["arretes"] if visa else 0),
+            "visas_exemples": [] if visa is None else visa["exemples"],
         })
 
     # Prioriser les "hard blockers" (seuil/barème/liste/taux/montant/calcul) et les lois récentes (2015-2024)
     candidates.sort(key=lambda x: (not x["hard_blocker"], -(int(x["date_debut"][:4]) if x["date_debut"][:4].isdigit() else 0), x["code_slug"]))
 
+    stats = {
+        "codes_with_reg_part": len(codes_with_reg_part),
+        "l_articles_asking_mandatory_decree_gt_2y": total_l_asking_decree,
+        "covered_by_codified_reg_or_parallel_num": total_l_covered_by_reg,
+        "uncovered_in_code_candidates": len(candidates),
+        "uncovered_hard_blockers": sum(1 for x in candidates if x["hard_blocker"]),
+    }
+    if visas_index is not None:
+        stats["covered_by_decree_visas"] = total_l_covered_by_visas
+        stats["candidates_vises_par_arretes_seulement"] = sum(1 for x in candidates if x["visas_arretes"])
+
     return {
-        "stats": {
-            "codes_with_reg_part": len(codes_with_reg_part),
-            "l_articles_asking_mandatory_decree_gt_2y": total_l_asking_decree,
-            "covered_by_codified_reg_or_parallel_num": total_l_covered_by_reg,
-            "uncovered_in_code_candidates": len(candidates),
-            "uncovered_hard_blockers": sum(1 for x in candidates if x["hard_blocker"]),
-        },
+        "stats": stats,
         "by_code": Counter(x["code_slug"] for x in candidates if x["hard_blocker"]).most_common(15),
         "candidates": candidates,
     }
@@ -375,6 +404,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-tar-liens", action="store_true", help="Vérifie aussi les balises <LIEN APPLICATION> dans le tar.gz.")
     parser.add_argument("--tar", type=Path, default=DEFAULT_TAR_PATH)
     parser.add_argument("--output", type=Path, default=OUT_REPORT_PATH)
+    parser.add_argument(
+        "--visas",
+        type=Path,
+        default=None,
+        help="Relations de visas pré-calculées (JSON de scripts/visas_legi.py) : écarte les articles visés par un décret",
+    )
+    parser.add_argument(
+        "--check-tar-visas",
+        action="store_true",
+        help=f"Extraire les visas depuis --tar (passe légère sur /texte/version/) et les enregistrer dans {VISAS_DEFAULT_PATH.name}",
+    )
     args = parser.parse_args(argv)
 
     t0 = time.time()
@@ -390,8 +430,21 @@ def main(argv: list[str] | None = None) -> int:
         flush=True,
     )
 
+    visas_index = None
+    if args.check_tar_visas:
+        if not args.tar.exists():
+            print(f"[MISSING-DEC] Archive introuvable pour --check-tar-visas : {args.tar}", file=sys.stderr)
+            return 2
+        print("[visas] Extraction des visas des décrets et arrêtés en vigueur...", flush=True)
+        relations, vstats = extract_visa_relations(args.tar)
+        save_visa_relations(relations, vstats, VISAS_DEFAULT_PATH, archive=args.tar.name)
+        print(f"  -> {vstats} -> {VISAS_DEFAULT_PATH}", flush=True)
+        visas_index = load_visas_index(VISAS_DEFAULT_PATH)
+    elif args.visas is not None:
+        visas_index = load_visas_index(args.visas)
+
     print("[2/2] Scan inverse L. -> R./D. sur les 69 codes...", flush=True)
-    p2 = scan_codified_l_without_reg(vigueur, max_date_debut="2024-12-31")
+    p2 = scan_codified_l_without_reg(vigueur, max_date_debut="2024-12-31", visas_index=visas_index)
     print(f"  -> {p2['stats']}", flush=True)
 
     if args.check_tar_liens and args.tar.exists():
