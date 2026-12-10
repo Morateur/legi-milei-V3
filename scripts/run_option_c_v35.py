@@ -82,6 +82,12 @@ def build_option_c_items(db_path: Path = DB_PATH) -> list[tuple[BatchItem, int, 
     """Prépare les items Option C (A_SUPPRIMER + FACULTATIF bur >= 5) avec contexte V3.5 complet."""
     db.init_db(db_path)
     eff = db.effective_classifications(db_path=db_path)
+    # Colonnes de centralité écrites par l'ancien calcul (renvois sortants) : non transmises au modèle.
+    from scripts.audit_centralite_legi import centrality_db_is_current
+
+    cent_ok = centrality_db_is_current(db_path)
+    if not cent_ok:
+        print("[CENTRALITÉ] Base non recalculée depuis le correctif de sens : centralité « non disponible ».", flush=True)
     selected_rows = [
         r for r in eff
         if r.get("categorie") == "A_SUPPRIMER"
@@ -141,8 +147,8 @@ def build_option_c_items(db_path: Path = DB_PATH) -> list[tuple[BatchItem, int, 
             payload=payload,
             truncated=bool(sec["payload_truncated"]),
             base_legislative=base_str,
-            citations_externes_total=int(r.get("citations_externes_total") or 0),
-            citations_externes_max=int(r.get("citations_externes_max") or 0),
+            citations_externes_total=int(r.get("citations_externes_total") or 0) if cent_ok else None,
+            citations_externes_max=int(r.get("citations_externes_max") or 0) if cent_ok else None,
             juri_decisions_total=int(r.get("juri_decisions_total") or 0),
             juri_admin_count=int(r.get("juri_admin_count") or 0),
             juri_judiciaire_count=int(r.get("juri_judiciaire_count") or 0),
