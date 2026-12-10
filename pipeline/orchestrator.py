@@ -46,12 +46,15 @@ _OBSOLETE_CLAIM_RE = re.compile(
 )
 
 
-def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str, int]], bool]:
+def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str, int | None]], bool, bool]:
     """
     Charge les compteurs empiriques pré-calculés (centralité LEGI + jurisprudence Open Data + Judilibre)
     pour injection automatique dans les prompts V3.2 dès la Passe 1 (coût 0 $).
+    Renvoie (signaux, au moins une source disponible, centralité connue). Si l'index de centralité
+    manque ou date d'avant le correctif de sens, les champs de centralité valent None.
     """
-    signals: dict[str, dict[str, int]] = {}
+    signals: dict[str, dict[str, int | None]] = {}
+    cent_known = False
     cent_path = PROJECT_ROOT / "db" / "legi_centrality_index.json"
     arts_path = PROJECT_ROOT / "db" / "legi_articles_index.json"
     juri_path = PROJECT_ROOT / "db" / "jurisprudence_index.json"
@@ -59,16 +62,23 @@ def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str
 
     has_any = False
     if cent_path.exists():
-        has_any = True
-        for sid, st in json.loads(cent_path.read_text(encoding="utf-8")).items():
-            signals[sid] = {
-                "citations_externes_total": int(st.get("citations_externes_total", 0)),
-                "citations_externes_max": int(st.get("citations_externes_max", 0)),
-                "juri_decisions_total": 0,
-                "juri_admin_count": 0,
-                "juri_judiciaire_count": 0,
-                "juri_constit_count": 0,
-            }
+        # Un index antérieur au correctif de sens des liens (renvois sortants) est ignoré :
+        # mieux vaut aucune donnée de centralité dans le prompt qu'une donnée inversée.
+        from scripts.audit_centralite_legi import load_centrality_index
+
+        cent_idx = load_centrality_index(cent_path)
+        if cent_idx is not None:
+            has_any = True
+            cent_known = True
+            for sid, st in cent_idx.items():
+                signals[sid] = {
+                    "citations_externes_total": int(st.get("citations_externes_total", 0)),
+                    "citations_externes_max": int(st.get("citations_externes_max", 0)),
+                    "juri_decisions_total": 0,
+                    "juri_admin_count": 0,
+                    "juri_judiciaire_count": 0,
+                    "juri_constit_count": 0,
+                }
 
     if arts_path.exists() and juri_path.exists():
         has_any = True
@@ -85,8 +95,8 @@ def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str
             entry = signals.setdefault(
                 sid,
                 {
-                    "citations_externes_total": 0,
-                    "citations_externes_max": 0,
+                    "citations_externes_total": 0 if cent_known else None,
+                    "citations_externes_max": 0 if cent_known else None,
                     "juri_decisions_total": 0,
                     "juri_admin_count": 0,
                     "juri_judiciaire_count": 0,
@@ -103,8 +113,8 @@ def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str
             entry = signals.setdefault(
                 sid,
                 {
-                    "citations_externes_total": 0,
-                    "citations_externes_max": 0,
+                    "citations_externes_total": 0 if cent_known else None,
+                    "citations_externes_max": 0 if cent_known else None,
                     "juri_decisions_total": 0,
                     "juri_admin_count": 0,
                     "juri_judiciaire_count": 0,
@@ -116,7 +126,12 @@ def _load_empirical_signals(db_path: Path = DB_PATH) -> tuple[dict[str, dict[str
                 entry["juri_admin_count"] + entry["juri_judiciaire_count"] + entry["juri_constit_count"]
             )
 
-    return signals, has_any
+    return signals, has_any, cent_known
+
+
+def _opt_int(v) -> int | None:
+    """int(v), sauf None (centralité inconnue) conservé tel quel."""
+    return None if v is None else int(v)
 
 
 def _load_v4_article_signals() -> tuple[dict[str, list[str]], dict[str, int]]:
@@ -178,7 +193,10 @@ def prepare_items_for_slugs(
     """
     db.init_db(db_path)
     done_ids = db.classified_section_ids(pass_num=pass_num, db_path=db_path) if skip_already_done else set()
-    empirical_map, empirical_available = _load_empirical_signals(db_path=db_path) if extracted_root is None else ({}, False)
+    empirical_map, empirical_available, centrality_known = (
+        _load_empirical_signals(db_path=db_path) if extracted_root is None else ({}, False, False)
+    )
+    cent_default = 0 if centrality_known else None
     v4_alerts_by_art, v4_amb_by_art = _load_v4_article_signals() if extracted_root is None else ({}, {})
     items: list[tuple[BatchItem, int, str]] = []
     empty_shells = 0
@@ -255,8 +273,8 @@ def prepare_items_for_slugs(
                 "articles": sec.articles,
                 "base_l_list": dep["linked_l_articles"] or dep["linked_l_chapters"],
                 "base_legislative_summary": dep["summary"],
-                "citations_externes_total": int(emp.get("citations_externes_total", 0)),
-                "citations_externes_max": int(emp.get("citations_externes_max", 0)),
+                "citations_externes_total": _opt_int(emp.get("citations_externes_total", cent_default)),
+                "citations_externes_max": _opt_int(emp.get("citations_externes_max", cent_default)),
                 "juri_decisions_total": int(emp.get("juri_decisions_total", 0)),
                 "juri_admin_count": int(emp.get("juri_admin_count", 0)),
                 "juri_judiciaire_count": int(emp.get("juri_judiciaire_count", 0)),
@@ -925,6 +943,16 @@ def run_jurisprudence_pass2(
     if limit is not None:
         candidates = candidates[:limit]
 
+    from scripts.audit_centralite_legi import centrality_db_is_current
+
+    cent_ok = centrality_db_is_current(db_path)
+    if not cent_ok:
+        print(
+            "[CENTRALITÉ] Colonnes de centralité de la base antérieures au correctif de sens : "
+            "elles ne sont pas transmises au modèle (« non disponible »).",
+            flush=True,
+        )
+
     prepared: list[tuple[BatchItem, int, str, dict]] = []
     for row in candidates:
         base_l = json.loads(row.get("base_legislative_json") or "[]")
@@ -942,8 +970,8 @@ def run_jurisprudence_pass2(
             payload=row["payload_text"],
             truncated=bool(row.get("payload_truncated")),
             base_legislative=base_summary,
-            citations_externes_total=int(row.get("citations_externes_total") or 0),
-            citations_externes_max=int(row.get("citations_externes_max") or 0),
+            citations_externes_total=int(row.get("citations_externes_total") or 0) if cent_ok else None,
+            citations_externes_max=int(row.get("citations_externes_max") or 0) if cent_ok else None,
             juri_decisions_total=int(row.get("juri_decisions_total") or 0),
             juri_admin_count=int(row.get("juri_admin_count") or 0),
             juri_judiciaire_count=int(row.get("juri_judiciaire_count") or 0),

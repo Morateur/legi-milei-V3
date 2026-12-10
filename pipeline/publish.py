@@ -33,9 +33,11 @@ def build_publish_artifacts(db_path: Path = DB_PATH) -> dict:
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
     # Si l'index de centralité LEGI pré-calculé existe, enrichir la base (<1s) avant export
+    # (un index antérieur au correctif de sens des liens est ignoré avec un avertissement)
     if CENTRALITY_INDEX.exists():
-        full_idx = json.loads(CENTRALITY_INDEX.read_text(encoding="utf-8"))
-        audit_centralite_legi.apply_centrality_to_db(full_idx, db_path=db_path)
+        full_idx = audit_centralite_legi.load_centrality_index(CENTRALITY_INDEX)
+        if full_idx is not None:
+            audit_centralite_legi.apply_centrality_to_db(full_idx, db_path=db_path)
 
     # Si les index jurisprudentiels Open Data / Judilibre existent, enrichir la base (<1s) avant export
     if (ARTICLES_INDEX.exists() and JURI_INDEX.exists()) or JUDILIBRE_CACHE.exists():
@@ -279,7 +281,7 @@ python scripts/audit_jurisprudence.py --judilibre --update-db
 ## Contributions & audits communautaires
 
 - **Audit constitutionnel V3.1** (distinction art. 21 vs art. 34/37 : décrets d'application vs décrets autonomes) et script de vérification indépendant [`scripts/audit_coherence.py`](scripts/audit_coherence.py).
-- **Audit de centralité juridique LEGI** ([`scripts/audit_centralite_legi.py`](scripts/audit_centralite_legi.py), contribution originale de [@Morateur](https://github.com/Morateur/legi-milei-V3)) : mesure les **citations externes** (`CITATION`, `CODIFICATION`, `APPLICATION`) sur l'ensemble des codes et lois non codifiées en vigueur afin de repérer les risques de renvois cassés en cascade lors d'une abrogation.
+- **Audit de centralité juridique LEGI** ([`scripts/audit_centralite_legi.py`](scripts/audit_centralite_legi.py), contribution originale de [@Morateur](https://github.com/Morateur/legi-milei-V3)) : mesure, pour chaque article en vigueur, le nombre d'articles en vigueur qui le **citent** (liens `sens="source"` de type `CITATION` et `APPLICATION`, renvois vers une ancienne version rattachés à la version en vigueur par la lignée), sur l'ensemble des codes et lois non codifiées en vigueur, afin de repérer les risques de renvois cassés en cascade lors d'une abrogation. Depuis la v3 du calcul ([`scripts/centralite_legi.py`](scripts/centralite_legi.py)), chaque citation rattachée par lignée reçoit un statut ; les citations « à risque » (numéro dont le contenu a changé) sont signalées mais restent comptées, sauf option `--exclure-a-risque`. Un index de centralité antérieur au correctif de sens des liens est ignoré par le pipeline.
 - **Audit jurisprudentiel Open Data & Judilibre** ([`scripts/audit_jurisprudence.py`](scripts/audit_jurisprudence.py)) : croise chaque section active avec les décisions en accès libre de la **Justice administrative** (`opendata.justice-administrative.fr` — CE & CAA), de l'**ordre judiciaire** (**API Judilibre / PISTE** — Cour de cassation, Cours d'appel, TJ et Tribunaux de commerce depuis 2020 + DILA `CASS`) et du **Conseil constitutionnel** (DILA `CONSTIT` — DC/QPC), afin de mesurer la contentiosité réelle, repérer les verrous QPC et distinguer le « droit vivant » du « droit mort ».
 
 ---

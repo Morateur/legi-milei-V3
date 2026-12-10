@@ -539,8 +539,17 @@ def merge_small_sibling_sections(
                 "articles": all_articles,
                 "base_l_list": all_base_l[:12],
                 "base_legislative_summary": first.get("base_legislative_summary", ""),
-                "citations_externes_total": sum(int(e.get("citations_externes_total", 0)) for e in bucket),
-                "citations_externes_max": max(int(e.get("citations_externes_max", 0)) for e in bucket),
+                # None = centralité inconnue : la somme reste inconnue si une section l'est
+                "citations_externes_total": (
+                    None
+                    if any(e.get("citations_externes_total", 0) is None for e in bucket)
+                    else sum(int(e.get("citations_externes_total", 0)) for e in bucket)
+                ),
+                "citations_externes_max": (
+                    None
+                    if any(e.get("citations_externes_max", 0) is None for e in bucket)
+                    else max(int(e.get("citations_externes_max", 0)) for e in bucket)
+                ),
                 "juri_decisions_total": sum(int(e.get("juri_decisions_total", 0)) for e in bucket),
                 "juri_admin_count": sum(int(e.get("juri_admin_count", 0)) for e in bucket),
                 "juri_judiciaire_count": sum(int(e.get("juri_judiciaire_count", 0)) for e in bucket),

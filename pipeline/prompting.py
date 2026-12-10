@@ -386,8 +386,8 @@ def build_user_prompt(
     payload: str,
     truncated: bool,
     base_legislative: str = "",
-    citations_externes_total: int = 0,
-    citations_externes_max: int = 0,
+    citations_externes_total: int | None = 0,
+    citations_externes_max: int | None = 0,
     juri_decisions_total: int = 0,
     juri_admin_count: int = 0,
     juri_judiciaire_count: int = 0,
@@ -400,10 +400,18 @@ def build_user_prompt(
     trunc_note = " [SECTION TRONQUÉE — échantillon stratifié]" if truncated else ""
     base_line = f"- Base législative détectée (LEGI) : {base_legislative}\n" if base_legislative else ""
     emp_line = ""
-    if empirical_known or citations_externes_total > 0 or juri_decisions_total > 0:
+    # citations_externes_total=None : centralité inconnue (index absent ou antérieur au correctif
+    # de sens des liens). On l'écrit en clair plutôt que d'afficher un « 0 » trompeur.
+    cent_known = citations_externes_total is not None
+    if empirical_known or (cent_known and citations_externes_total > 0) or juri_decisions_total > 0:
+        cent_txt = (
+            f"{citations_externes_total} citations externes LEGI (max {citations_externes_max or 0}/art.)"
+            if cent_known
+            else "centralité LEGI non disponible (recalcul en attente)"
+        )
         emp_line = (
             f"- Données empiriques (LEGI & Jurisprudence) : "
-            f"{citations_externes_total} citations externes LEGI (max {citations_externes_max}/art.) · "
+            f"{cent_txt} · "
             f"{juri_decisions_total} décisions récentes "
             f"(Admin CE/CAA : {juri_admin_count} · Judiciaire CC/CA/TJ/TCom : {juri_judiciaire_count} · "
             f"Conseil constitutionnel/QPC : {juri_constit_count})\n"
