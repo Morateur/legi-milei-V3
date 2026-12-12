@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "discipline": "Une contradiction n'est affirmée que si trois conditions sont prouvées dans formal/Temoins.lean : un témoin concret où chaque règle se déclenche ; des issues incompatibles sur ce témoin ; aucune règle de priorité déclarée qui les départage.",
+  "statuts": {
+    "conflit_avec_temoin": "Témoin réalisable, issues incompatibles, aucune priorité déclarée.",
+    "resolu_par_priorite": "Le témoin existe, mais une règle de priorité déclarée départage les règles.",
+    "issue_prevue_par_le_texte": "Le texte lui-même règle la situation (sanction ou compensation prévue).",
+    "temoin_irrealisable": "La situation supposée ne peut pas se produire (exclusion de champ).",
+    "aucun_temoin": "Les règles ne s'appliquent jamais ensemble : pas de conflit.",
+    "comble_par_la_regle_generale": "Le trou disparaît quand on applique la règle générale hors du champ de la dérogation.",
+    "temoin_a_etablir": "Contradiction affirmée sans témoin : à établir avant publication.",
+    "a_relire": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+  },
+  "entrees": [
+    {
+      "theoreme": "l1235_3_cumul_unsat_2ans",
+      "preuve": "P1_MACRON_CUMUL_UNSAT",
+      "nature": "contradiction",
+      "statut": "conflit_avec_temoin",
+      "temoins": [
+        "Temoins.cumul_2ans_temoin",
+        "Temoins.cumul_2ans_incompatible",
+        "Temoins.cumul_2ans_sans_priorite"
+      ],
+      "sources": [
+        "C. trav., art. L. 1235-3 (dernier alinéa), L. 1235-15"
+      ],
+      "note": "Deux ans d'ancienneté, onze salariés, réintégration refusée, CSE absent : 3 mois + 1 mois dépassent le plafond de cumul de 3,5 mois. Aucune règle de priorité connue ; à relire."
+    },
+    {
+      "theoreme": "l1235_3_cumul_unsat_1an",
+      "preuve": "P1_MACRON_CUMUL_UNSAT",
+      "nature": "contradiction",
+      "statut": "temoin_irrealisable",
+      "temoins": [
+        "Temoins.cumul_1an_l1235_13_exclu",
+        "Temoins.cumul_1an_sans_conflit",
+        "Temoins.cumul_1an_jamais"
+      ],
+      "sources": [
+        "C. trav., art. L. 1235-14 (exclusion de L. 1235-13 sous deux ans d'ancienneté ou onze salariés)"
+      ],
+      "note": "Le plancher de L. 1235-13 ne s'applique pas à un an d'ancienneté ; sans lui, 1 mois + 1 mois tient dans le plafond de 2 mois."
+    },
+    {
+      "theoreme": "l1221_25_prevenance_4mois_unsat",
+      "preuve": "P2_ESSAI_PREVENANCE_UNSAT",
+      "nature": "contradiction",
+      "statut": "issue_prevue_par_le_texte",
+      "temoins": [
+        "Temoins.prevenance_temoin",
+        "Temoins.prevenance_issue_prevue",
+        "Temoins.prevenance_temoin_compense"
+      ],
+      "sources": [
+        "C. trav., art. L. 1221-25, dernier alinéa (ord. n° 2014-699 du 26 juin 2014)"
+      ],
+      "note": "Le délai ne peut pas toujours être exécuté en nature, mais le texte prévoit l'issue : la part non exécutée est compensée par une indemnité."
+    },
+    {
+      "theoreme": "l1242_10_clause_morte_cdd",
+      "preuve": "P2_ESSAI_PREVENANCE_UNSAT",
+      "nature": "contradiction",
+      "statut": "aucun_temoin",
+      "temoins": [
+        "Temoins.cdd_aucun_temoin",
+        "Temoins.l1221_25_3_applicable_cdi"
+      ],
+      "sources": [
+        "C. trav., art. L. 1242-10 et L. 1221-25, 3°"
+      ],
+      "note": "Les deux conditions ne se rencontrent jamais : pas de conflit. La branche 3° est sans objet pour le CDD et reste applicable au CDI."
+    },
+    {
+      "theoreme": "l1235_3_tpe_coverage_gap",
+      "preuve": "P3_MACRON_TPE_COVERAGE_GAP",
+      "nature": "trou",
+      "statut": "comble_par_la_regle_generale",
+      "temoins": [
+        "Temoins.tpe_tableau_seul",
+        "Temoins.tpe_pas_de_trou",
+        "Temoins.tpe_espece_2025"
+      ],
+      "sources": [
+        "C. trav., art. L. 1235-3",
+        "Cass. soc., 29 avril 2025, n° 23-23.494"
+      ],
+      "note": "Le tableau dérogatoire s'arrête à 10 ans, mais la dérogation ne joue que dans son champ : au-delà, les minima généraux s'appliquent."
+    },
+    {
+      "theoreme": "l1234_12_vs_13_force_majeure_conflict",
+      "preuve": "P4_FORCE_MAJEURE_CONFLICT",
+      "nature": "contradiction",
+      "statut": "resolu_par_priorite",
+      "temoins": [
+        "Temoins.fm_temoin_sans_priorite",
+        "Temoins.fm_resolu_par_priorite",
+        "Temoins.fm_issue_sinistre",
+        "Temoins.fm_issue_sans_sinistre",
+        "Temoins.fm_jamais_de_conflit"
+      ],
+      "sources": [
+        "C. trav., art. L. 1234-12 et L. 1234-13"
+      ],
+      "note": "Le sinistre est un cas particulier de force majeure : L. 1234-13, règle spéciale, prime. L'indemnité compensatrice est due en cas de sinistre ; sans sinistre, l'employeur est libéré."
+    },
+    {
+      "theoreme": "r1234_2_overlap_at_10_years",
+      "preuve": "P5_INDEMNITE_OVERLAP_AND_L1235_14",
+      "nature": "contradiction",
+      "statut": "aucun_temoin",
+      "temoins": [
+        "Temoins.r1234_2_aucun_chevauchement",
+        "Temoins.r1234_2_couverture",
+        "Temoins.r1234_2_exemples"
+      ],
+      "sources": [
+        "C. trav., art. R. 1234-2"
+      ],
+      "note": "Lu par tranches, comme le fait l'administration, le barème range chaque année sous un seul taux ; le chevauchement venait d'un modèle à taux unique sur l'ancienneté totale. Le point sur L. 1235-14 n'est pas traité ici."
+    },
+    {
+      "theoreme": "conso_l221_20_vs_21_unsat",
+      "preuve": "P8_CONSO_RETRACTATION_UNSAT",
+      "nature": "contradiction",
+      "statut": "temoin_a_etablir",
+      "temoins": [],
+      "sources": [
+        "C. consom., art. L. 221-18, L. 221-20 et L. 221-21"
+      ],
+      "note": "Reste à établir le témoin et à lire le renvoi de L. 221-21 au délai de L. 221-18 : vise-t-il aussi le délai prolongé par L. 221-20 ?"
+    },
+    {
+      "theoreme": "route_probatoire_stage_vs_invalidation",
+      "preuve": "P9_ROUTE_PROBATOIRE_UNSAT",
+      "nature": "contradiction",
+      "statut": "temoin_a_etablir",
+      "temoins": [],
+      "sources": [
+        "C. route, art. L. 223-1, L. 223-6 et R. 223-1"
+      ],
+      "note": "Reste à établir le témoin : infraction retirant six points en première année probatoire, et à vérifier si un texte règle l'articulation entre perte de validité et stage."
+    },
+    {
+      "theoreme": "l1244_3_1_carence_non_monotone",
+      "preuve": "P6_CDD_CARENCE_NON_MONOTONE",
+      "nature": "falaise",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "urbanisme_r421_14_vs_17_gap_20m2",
+      "preuve": "P7_URBANISME_GAP_20M2",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "commande_publique_r2191_11_falaise_30pct",
+      "preuve": "P10_COMMANDE_PUBLIQUE_AVANCE_FALAISE",
+      "nature": "falaise",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "cgi_219_falaise_is_pme",
+      "preuve": "P11_CGI_FALAISE_IS_ET_150VC",
+      "nature": "falaise",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "cgi_150vc_debordement_106pct",
+      "preuve": "P11_CGI_FALAISE_IS_ET_150VC",
+      "nature": "debordement",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "penal_132_9_gap_delit_1an",
+      "preuve": "P12_PENAL_132_9_GAP_1AN",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "electoral_l264_municipales_blocage",
+      "preuve": "P13_ELECTORAL_L264_BLOCAGE",
+      "nature": "blocage",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "sante_r6152_942_gap_6mois",
+      "preuve": "P14_SANTE_TRIPLE_GAP_6M_3M",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "sante_r4127_277_gap_3mois",
+      "preuve": "P14_SANTE_TRIPLE_GAP_6M_3M",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "cgct_indemnite_elus_gap_100eur",
+      "preuve": "P15_CGCT_SIX_ARTICLES_GAPS",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "cgct_fpic_mobilite_gap_10000",
+      "preuve": "P15_CGCT_SIX_ARTICLES_GAPS",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    },
+    {
+      "theoreme": "transports_r3211_27_gap_12tonnes",
+      "preuve": "P16_TRANSPORTS_GAP_12TONNES",
+      "nature": "trou",
+      "statut": "a_relire",
+      "temoins": [],
+      "sources": [],
+      "note": "Témoin chiffré présent ; règles générales, dérogations et priorités non vérifiées."
+    }
+  ]
+}

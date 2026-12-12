@@ -17,13 +17,93 @@ if str(PROJECT_ROOT) not in sys.path:
 
 IN_JSON = PROJECT_ROOT / "data" / "formal_proofs.json"
 OUT_HTML = PROJECT_ROOT / "docs" / "proofs.html"
+TEMOINS_JSON = PROJECT_ROOT / "data" / "temoins.json"
+
+# Discipline du témoin (formal/Temoins.lean, data/temoins.json) : libellé et couleur par statut.
+TEMOIN_LABELS = {
+    "conflit_avec_temoin": ("Conflit avec témoin", "red"),
+    "resolu_par_priorite": ("Résolu par une règle de priorité", "green"),
+    "issue_prevue_par_le_texte": ("Issue prévue par le texte", "green"),
+    "temoin_irrealisable": ("Témoin irréalisable", "green"),
+    "aucun_temoin": ("Aucun témoin : pas de conflit", "green"),
+    "comble_par_la_regle_generale": ("Comblé par la règle générale", "green"),
+    "temoin_a_etablir": ("Témoin à établir", "orange"),
+    "a_relire": ("Priorités et règles générales à vérifier", "amber"),
+}
 
 
-def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -> None:
+def load_temoins(path: Path = TEMOINS_JSON) -> dict:
+    """Registre des témoins, ou registre vide s'il n'existe pas."""
+    if not path.exists():
+        return {"statuts": {}, "entrees": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def temoin_badges(entries: list[dict]) -> str:
+    out = []
+    for e in entries:
+        label, color = TEMOIN_LABELS.get(e["statut"], (e["statut"], "amber"))
+        out.append(f'<span class="badge {color}" title="{html.escape(e["theoreme"])}">Témoin : {html.escape(label)}</span>')
+    return "".join(out)
+
+
+def temoin_block(entries: list[dict]) -> str:
+    if not entries:
+        return ""
+    items = []
+    for e in entries:
+        label, color = TEMOIN_LABELS.get(e["statut"], (e["statut"], "amber"))
+        tems = ", ".join(f"<code>{html.escape(t)}</code>" for t in e.get("temoins", [])) or "—"
+        srcs = " ; ".join(html.escape(x) for x in e.get("sources", []))
+        items.append(
+            f'<li><code>{html.escape(e["theoreme"])}</code> · <span class="badge {color}">{html.escape(label)}</span>'
+            f'<br>{html.escape(e.get("note", ""))}'
+            f'<br><span class="tm-meta">Théorèmes témoins : {tems}{(" · Sources : " + srcs) if srcs else ""}</span></li>'
+        )
+    return f'<div class="temoin"><strong>Discipline du témoin</strong><ul>{"".join(items)}</ul></div>'
+
+
+def temoin_summary(reg: dict) -> str:
+    entries = reg.get("entrees", [])
+    if not entries:
+        return ""
+    contra = [e for e in entries if e.get("nature") == "contradiction"]
+    counts: dict[str, int] = {}
+    for e in contra:
+        counts[e["statut"]] = counts.get(e["statut"], 0) + 1
+    phrases = {  # (singulier, pluriel)
+        "conflit_avec_temoin": ("{n} conflit établi avec témoin", "{n} conflits établis avec témoin"),
+        "resolu_par_priorite": ("{n} résolue par une règle de priorité", "{n} résolues par une règle de priorité"),
+        "issue_prevue_par_le_texte": ("{n} dont le texte prévoit l'issue", "{n} dont le texte prévoit l'issue"),
+        "temoin_irrealisable": ("{n} au témoin irréalisable", "{n} au témoin irréalisable"),
+        "aucun_temoin": ("{n} sans situation où les règles se rencontrent", "{n} sans situation où les règles se rencontrent"),
+        "comble_par_la_regle_generale": ("{n} comblée par la règle générale", "{n} comblées par la règle générale"),
+        "temoin_a_etablir": ("{n} dont le témoin reste à établir", "{n} dont le témoin reste à établir"),
+    }
+    ordre = list(phrases)
+    parts = [phrases.get(st, ("{n} " + st, "{n} " + st))[0 if counts[st] == 1 else 1].format(n=counts[st])
+             for st in sorted(counts, key=lambda st: ordre.index(st) if st in ordre else 99)]
+    autres = len(entries) - len(contra)
+    return (
+        '<div class="banner temoin-banner"><div>'
+        f'<strong>Discipline du témoin :</strong> une contradiction n\'est affirmée que si un témoin concret est prouvé, '
+        f'que les issues y sont incompatibles et qu\'aucune règle de priorité ne les départage. '
+        f'Sur {len(contra)} contradictions affirmées : {" ; ".join(parts)}. '
+        f'Les {autres} autres théorèmes (trous, falaises) restent à vérifier au regard des règles générales et des priorités, sauf mention contraire. '
+        '</div><div><a class="nav-pill" href="../formal/Temoins.lean" download>Télécharger Temoins.lean</a></div></div>'
+    )
+
+
+def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML,
+                           temoins_json: Path = TEMOINS_JSON) -> None:
     if not in_json.exists():
         raise FileNotFoundError(f"{in_json} introuvable. Lancez scripts/prove_french_law.py d'abord.")
 
     data = json.loads(in_json.read_text(encoding="utf-8"))
+    temoins = load_temoins(temoins_json)
+    temoins_par_preuve: dict[str, list[dict]] = {}
+    for e in temoins.get("entrees", []):
+        temoins_par_preuve.setdefault(e.get("preuve", ""), []).append(e)
     today = datetime.now().strftime("%Y-%m-%d %H:%M")
     lean_full_js = json.dumps(data["lean4_source"], ensure_ascii=False).replace("</", "<\\/")
 
@@ -54,6 +134,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
                 f'<p>{txt}</p></details>'
             )
 
+        tm = temoins_par_preuve.get(p["id"], [])
         cards_html.append(f"""
         <article class="card sev-{p['severity']}" data-domain="{html.escape(dom)}">
           <div class="card-head">
@@ -63,6 +144,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
               <span class="badge green">SymPy : PROUVÉ ✓</span>
               <span class="badge violet">Lean 4 core</span>
               <span class="badge cyan">{", ".join("Art. " + html.escape(k) for k in p["articles_keys"])}</span>
+              {temoin_badges(tm)}
             </div>
           </div>
           <h2>{html.escape(p['title'])}</h2>
@@ -85,6 +167,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
           <div class="conseq">
             <strong>Portée juridique (anomalie de fond) :</strong> {html.escape(p['consequence'])}
           </div>
+          {temoin_block(tm)}
 
           <div class="arts-wrap">
             {"".join(art_blocks)}
@@ -149,6 +232,11 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
   details.art-verbatim p {{ margin: 8px 0 4px; color: #cbd5e1; }}
   a.ext {{ color: var(--accent); text-decoration: none; margin-left: 8px; font-weight: 600; }}
   a.ext:hover {{ text-decoration: underline; }}
+  .temoin {{ background: rgba(167,139,250,.07); border-left: 3px solid var(--violet); border-radius: 6px; padding: 10px 14px; font-size: 13.2px; color: #e9e5ff; margin-bottom: 12px; }}
+  .temoin ul {{ margin: 6px 0 0; padding-left: 18px; }}
+  .temoin li {{ margin-bottom: 6px; }}
+  .tm-meta {{ color: var(--muted); font-size: 12px; }}
+  .temoin-banner {{ background: rgba(167,139,250,.08); border-color: rgba(167,139,250,.4); }}
   footer {{ margin-top: 38px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }}
 </style>
 </head>
@@ -186,6 +274,8 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
     </div>
   </div>
 
+  {temoin_summary(temoins)}
+
   <div class="filters" id="domain-filters">
     {"".join(domain_pills)}
   </div>
@@ -197,7 +287,7 @@ def build_proofs_dashboard(in_json: Path = IN_JSON, out_html: Path = OUT_HTML) -
   <footer>
     Généré le {today} · Textes officiels DILA Open Data (LEGI) ·
     Scripts : <code>scripts/prove_french_law.py</code> &amp; <code>scripts/prove_code_travail.py</code> ·
-    Fichier Lean 4 : <code>formal/DroitFrancaisPreuves.lean</code>.
+    Fichier Lean 4 : <code>formal/DroitFrancaisPreuves.lean</code> · Témoins : <code>formal/Temoins.lean</code>, <code>data/temoins.json</code>, contrôlés par <code>scripts/verifier_temoins.py</code>.
   </footer>
 </div>
 
